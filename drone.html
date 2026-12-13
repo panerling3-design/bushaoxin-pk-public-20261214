@@ -2705,6 +2705,8 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 
 
 
+
+
 /* ===== v77 star visibility START ===== */
 @keyframes fxBlink{0%,58%{opacity:.92}59%,76%{opacity:0}77%,100%{opacity:.92}}
 /* ===== v77 star visibility END ===== */
@@ -11396,6 +11398,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 
 
+
+
+
 <script>/* v76-online-room */
 /* ============================================================
    v76 在线双人对战（房间码 + 轮询版）
@@ -11453,19 +11458,26 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function ensureOnlineMobileMode(){
     if(deviceKind()!=='phone') return;
     try{
-      if(!document.body.classList.contains('mobile-mode')){
-        document.body.classList.add('mobile-mode','mobile-landscape');
+      var body=document.body;
+      var wasMobile=body.classList.contains('mobile-mode');
+      if(!wasMobile){ try{ localStorage.setItem('suwu_pk_mobile','1'); }catch(e){} }
+      // v79: 无论此前是否已进入手机模式，联网期间都必须保持横屏标记
+      body.classList.add('mobile-mode','mobile-landscape');
+      if(!wasMobile){
         try{ if(typeof syncMobileScale==='function') syncMobileScale(); }catch(e){}
         try{ if(typeof applyZoom==='function') applyZoom(); }catch(e){}
-        try{ localStorage.setItem('suwu_pk_mobile','1'); }catch(e){}
       }
-      // 全屏 + 横屏锁定都要求用户手势，建房/加入按钮点击时调用有效
+      // v79: 用与 enterMobileMode() 完全一致的 toggleFullscreen()，避免两套实现行为不一致
       try{
-        var de=document.documentElement;
-        if(de&&!document.fullscreenElement&&typeof de.requestFullscreen==='function'){
-          var fp=de.requestFullscreen(); if(fp&&typeof fp.catch==='function') fp.catch(function(){});
-        }
-      }catch(e){}
+        if(!document.fullscreenElement&&typeof toggleFullscreen==='function') toggleFullscreen();
+      }catch(e){
+        try{
+          var de=document.documentElement;
+          if(de&&!document.fullscreenElement&&typeof de.requestFullscreen==='function'){
+            var fp=de.requestFullscreen(); if(fp&&typeof fp.catch==='function') fp.catch(function(){});
+          }
+        }catch(e2){}
+      }
       try{
         var so=screen&&screen.orientation;
         if(so&&typeof so.lock==='function'){
@@ -12013,19 +12025,25 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
 
   // ---------- 对战中锁定对方区域 ----------
-  function lockTargets(team){
+  function answerTargets(team){ return [document.querySelector('#arena .side.'+team)].filter(Boolean); }
+  function skillTargets(team){
     return [
-      document.querySelector('#arena .side.'+team),
       $((team==='boy'?'boy':'girl')+'Items'), $((team==='boy'?'boy':'girl')+'Ult'),
       $((team==='boy'?'boy':'girl')+'Lock'), $((team==='boy'?'boy':'girl')+'Skip'),
       $('shopDock'+(team==='boy'?'Boy':'Girl')), $(team==='boy'?'shopBoy':'shopGirl')
     ].filter(Boolean);
   }
+  function lockTargets(team){ return answerTargets(team).concat(skillTargets(team)); }
   function applyOnlineLock(){
     var active=!!(online.active&&online.battleStarted);
     if(!active){ ['boy','girl'].forEach(function(t){ lockTargets(t).forEach(function(el){ setLocked(el,false); }); }); return; }
     var foe=online.side==='boy'?'girl':'boy';
-    ['boy','girl'].forEach(function(t){ var block=t===foe||!online.skills; lockTargets(t).forEach(function(el){ setLocked(el,block); }); });
+    ['boy','girl'].forEach(function(t){
+      // 答案区永远只锁对方；属性自己的答案区必须可作答
+      answerTargets(t).forEach(function(el){ setLocked(el,t===foe); });
+      // 技能/道具区：对方锁定；本房间禁止技能时双方都锁
+      skillTargets(t).forEach(function(el){ setLocked(el,t===foe||!online.skills); });
+    });
   }
   setInterval(applyOnlineLock,400); setTimeout(applyOnlineLock,400);
   function isLockedTarget(el){
@@ -12227,7 +12245,27 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     };
   }
 
-  window.__onlineRoom={online:online,rpc:rpc,open:openDialog,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,leave:leaveOnline,url:URL,meta:metaScope,pick:heroScope};
+  // v79: 联网期间每次真实用户点击都在手势栈内解锁音频/TTS 并强制横屏。
+  //      朗读被 setTimeout 延迟触发，手机授权必须在点击那一刻建立；选题/选英雄/开始/下一题任一步点击都覆盖。
+  document.addEventListener('pointerdown',function(){
+    if(!online.active&&!online.code) return;
+    unlockOnlineMedia(); ensureOnlineMobileMode();
+  },true);
+
+  // v79: 持续保证横屏标记不被 showFlow / 重绘 / 重连快照冲掉。
+  setInterval(function(){
+    if(!online.active||deviceKind()!=='phone') return;
+    try{
+      var body=document.body;
+      if(!body.classList.contains('mobile-mode')||!body.classList.contains('mobile-landscape')){
+        body.classList.add('mobile-mode','mobile-landscape');
+        try{ if(typeof syncMobileScale==='function') syncMobileScale(); }catch(e){}
+        try{ if(typeof applyZoom==='function') applyZoom(); }catch(e){}
+      }
+    }catch(e){}
+  },500);
+
+  window.__onlineRoom={online:online,rpc:rpc,open:openDialog,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,leave:leaveOnline,url:URL,meta:metaScope,pick:heroScope,ensureLandscape:ensureOnlineMobileMode};
 })();
 
 </script>
@@ -12313,39 +12351,57 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 </script>
 <script>/* v77-tts-robust */
 /* ============================================================
-   v77 朗读健壮性：等待手机语音列表就绪，避免公网页面误报「缺少中文语音包」
-   非联网 / 联网模式都生效
+   v79 朗读修复（替换 v77 有问题的延迟补丁）
+   根因：v77 在 getVoices() 为空时把 speechSynthesis.speak() 延迟 1200ms，
+        手机浏览器因此脱离用户手势授权窗口，speak() 被静默拦截 → 完全不朗读。
+        而原 fallbackTTS 只在「语音列表非空且无中文」时才提示缺语音包，
+        getVoices() 为空时根本不会误报，所以那段延迟既无用又有害。
+   修复：不再延迟；改为同步、按 onend 链式朗读（规避手机连续 speak 只播一句的问题）。
+   非联网 / 联网模式都生效。
    ============================================================ */
 (function(){
   'use strict';
-  var _orig=typeof window.fallbackTTS==='function'?window.fallbackTTS:null;
-  if(!_orig) return;
   window.fallbackTTS=function(text,times,token){
-    var self=this, args=arguments, fired=false;
-    function run(){
-      if(fired) return; fired=true;
-      try{ _orig.apply(self,args); }catch(e){}
-    }
     try{
-      if('speechSynthesis' in window){
-        try{ if(window.speechSynthesis.paused) window.speechSynthesis.resume(); }catch(e){}
-        var vs=window.speechSynthesis.getVoices()||[];
-        if(!vs.length){
-          // 语音包尚未返回：等 voiceschanged 或短超时后再朗读，避免过早弹「缺少中文语音包」
+      if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined') return;
+      var ss=window.speechSynthesis;
+      try{ if(ss.paused) ss.resume(); }catch(e){}
+      // 仅在「确实有语音列表但都不是中文」时提示一次，避免手机列表异步时误报
+      try{
+        var vs=ss.getVoices()||[];
+        if(vs.length && !vs.some(function(v){ return /^zh/i.test(v.lang||''); })){
           try{
-            window.speechSynthesis.addEventListener('voiceschanged',function h(){
-              try{ window.speechSynthesis.removeEventListener('voiceschanged',h); }catch(e){}
-              run();
-            });
-          }catch(e){}
-          setTimeout(run,1200);
-          return;
+            if(typeof ttsWarned==='undefined' || !ttsWarned){
+              try{ ttsWarned=true; }catch(e2){}
+              if(typeof showVoiceHint==='function') showVoiceHint('此设备缺少中文语音包，请到系统设置安装后再试');
+            }
+          }catch(e3){}
+        }
+      }catch(e){}
+      var left=Math.max(1,Number(times)||1);
+      function tokenAlive(){
+        try{ return typeof voiceToken==='undefined' || token===voiceToken; }catch(e){ return true; }
+      }
+      function next(){
+        if(left<=0||!tokenAlive()) return;
+        var advanced=false;
+        function adv(){ if(advanced) return; advanced=true; left--; setTimeout(next,60); }
+        try{
+          var u=new SpeechSynthesisUtterance(String(text||''));
+          u.lang='zh-CN'; u.rate=1; u.pitch=1; u.volume=1;
+          u.onend=adv; u.onerror=adv;
+          ss.speak(u);
+          // 兜底：部分安卓 speak 后 onend 不触发，用超时推进，避免卡在第一句
+          setTimeout(function(){ if(!advanced&&tokenAlive()) adv(); },4200);
+        }catch(e){
+          adv();
         }
       }
+      next();
     }catch(e){}
-    run();
   };
   window.__ttsRobust=true;
+  window.__ttsRobustVer='v79';
 })();
 
 </script>
