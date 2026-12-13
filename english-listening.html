@@ -2736,6 +2736,10 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 
 
 
+
+
+
+
 /* ===== v77 star visibility START ===== */
 @keyframes fxBlink{0%,58%{opacity:.92}59%,76%{opacity:0}77%,100%{opacity:.92}}
 /* ===== v77 star visibility END ===== */
@@ -10524,6 +10528,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 
 
+
+
+
+
+
+
 <script>/* v76-online-room */
 /* ============================================================
    v76 在线双人对战（房间码 + 轮询版）
@@ -10801,7 +10811,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function heroScope(side){ return 'pk_room_'+String(online.code||'').toLowerCase()+'_hero_'+side; }
   function aliveScope(side){ return 'pk_room_'+String(online.code||'').toLowerCase()+'_alive_'+side; }
   function snapScope(){ return 'pk_room_'+String(online.code||'').toLowerCase()+'_snap'; }
-  function roomExpired(){ return !!(online.meta&&online.meta.createdAt&&Date.now()-online.meta.createdAt>ROOM_TTL_MS); }
+  // v84：createdAt 无效(<=0)时不过期。客人 readMeta 回退 readCfg 时没有 createdAt，
+  // 若当成 0 会让 Date.now()-0>5分钟 恒真 → 误判房间过期 → 第一题后就退出到题库页。
+  function roomExpired(){ var c=online.meta&&Number(online.meta.createdAt)||0; return !!(c>0&&Date.now()-c>ROOM_TTL_MS); }
   async function writeAlive(){
     if(!online.active||!online.code) return;
     var now=Date.now(); if(now-online.lastAliveWrite<1500) return;
@@ -10888,7 +10900,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       time:[20,25,30,40,50].indexOf(Number(m.time))>=0?Number(m.time):30,
       skills:m.skills!==false,
       hiddenId:m.hiddenId||'',
-      createdAt:Number(m.createdAt)||0
+      // v84：云端 meta 缺 createdAt(回退 readCfg 的情况)时保留已有值，不要清零导致误判过期
+      createdAt:Number(m.createdAt)>0?Number(m.createdAt):(Number(online.meta&&online.meta.createdAt)>0?Number(online.meta.createdAt):0)
     };
     online.skills=online.meta.skills;
     applyConfigToUI();
@@ -11405,7 +11418,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }catch(e){}
   },500);
 
-  window.__onlineRoom={online:online,rpc:rpc,open:openDialog,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,leave:leaveOnline,url:URL,meta:metaScope,pick:heroScope,ensureLandscape:ensureOnlineMobileMode,foeLostDecision:foeLostDecision,aliveConst:{warn:ALIVE_WARN_MS,lost:ALIVE_LOST_MS,away:ALIVE_AWAY_MS}};
+  window.__onlineRoom={online:online,rpc:rpc,open:openDialog,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,leave:leaveOnline,url:URL,meta:metaScope,pick:heroScope,ensureLandscape:ensureOnlineMobileMode,foeLostDecision:foeLostDecision,roomExpired:roomExpired,applyMeta:applyMeta,aliveConst:{warn:ALIVE_WARN_MS,lost:ALIVE_LOST_MS,away:ALIVE_AWAY_MS,ttl:ROOM_TTL_MS}};
 })();
 
 </script>
