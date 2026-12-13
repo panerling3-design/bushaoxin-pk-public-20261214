@@ -2,6 +2,43 @@
 <html lang="zh-CN">
 <head>
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<script>/* v75-storage-scope */
+/* v75-storage-scope：把排行榜/错题库/英雄胜率按版本隔离 */
+(function(){
+  'use strict';
+  var SCOPE='drone';
+  var KEYS=[
+    'suwu_pk_rank_v1',
+    'suwu_pk_wrongstats_v1',
+    'suwu_pk_herostats_v1',
+    'suwu_pk_ai_rank_v1',
+    'suwu_pk_ai_herostats_v1'
+  ];
+  var SUFFIX='__v75_'+SCOPE;
+  var FLAG='suwu_pk_v75_scope_migrated_'+SCOPE+'_';
+  var nativeGet=Storage.prototype.getItem;
+  var nativeSet=Storage.prototype.setItem;
+  var nativeDel=Storage.prototype.removeItem;
+  function scoped(k){
+    k=String(k||'');
+    return KEYS.indexOf(k)>=0 ? k+SUFFIX : k;
+  }
+  KEYS.forEach(function(k){
+    var sk=scoped(k), flag=FLAG+k;
+    try{
+      if(nativeGet.call(localStorage,sk)===null && nativeGet.call(localStorage,k)!==null && nativeGet.call(localStorage,flag)===null){
+        nativeSet.call(localStorage,sk,nativeGet.call(localStorage,k));
+      }
+      if(nativeGet.call(localStorage,flag)===null) nativeSet.call(localStorage,flag,'1');
+    }catch(e){}
+  });
+  Storage.prototype.getItem=function(k){ return nativeGet.call(this,scoped(k)); };
+  Storage.prototype.setItem=function(k,v){ return nativeSet.call(this,scoped(k),v); };
+  Storage.prototype.removeItem=function(k){ return nativeDel.call(this,scoped(k)); };
+  window.__pkStorageScope={scope:SCOPE,scoped:scoped,keys:KEYS};
+})();
+
+</script>
 <script src="/page/page_comm/inject.js"></script>
 <meta charset="UTF-8">
 <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
@@ -2642,6 +2679,19 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 .on-plan{ color:#bfe8d4; font-size:11px; line-height:1.6; }
 @media (max-width:640px){ .on-grid{ grid-template-columns:1fr; } }
 /* ===== v68 CSS END ===== */
+
+/* ===== v75 CSS START ===== */
+.on-skills{ display:flex; align-items:center; gap:7px; margin:2px 0; color:#d6ffec; font-size:12px; font-weight:800; }
+.on-skills input{ accent-color:#70ffc0; }
+.on-skills-info{ margin-top:5px; color:#ffe082; font-size:11px; font-weight:700; line-height:1.5; }
+.pk-online-foe-locked{ pointer-events:none !important; touch-action:none !important; opacity:.58; filter:grayscale(.35); }
+.pk-online-foe-locked::after{ content:'🔒 对方区域'; position:absolute; z-index:20; font-size:10px; color:#ffd0d0; background:rgba(80,10,10,.78); border:1px solid rgba(255,120,120,.6); border-radius:6px; padding:2px 6px; }
+.wrong-clear-box{ display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; margin:8px 0 12px; padding:8px 10px; background:rgba(255,90,90,.08); border:1px dashed rgba(255,120,120,.45); border-radius:9px; }
+.wrong-clear-label{ color:#ffc7c7; font-size:12px; font-weight:800; }
+.wrong-clear-pwd{ width:150px; box-sizing:border-box; background:#130a10; color:#fff; border:1px solid rgba(255,120,120,.45); border-radius:7px; padding:5px 8px; font-family:inherit; font-size:12px; outline:none; }
+.wrong-clear-btn{ cursor:pointer; border-radius:7px; padding:5px 11px; font-family:inherit; font-weight:800; font-size:12px; color:#ffd9de; background:#8e2530; border:1px solid rgba(255,120,140,.65); }
+.wrong-clear-msg{ color:#ffd28a; font-size:12px; font-weight:700; min-width:90px; }
+/* ===== v75 CSS END ===== */
 </style>
 <!-- PK-V74-MONKEY-ULT: 8424.mp3 md5=20cfd95533f8ae2e54312c86e03adbbd -->
 </head>
@@ -11040,6 +11090,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 </script>
 
 
+
+
 <script>/* v67-cloud-extras */
 /* ============================================================
    v67 云端扩展：保活心跳 / 公告栏 / 排行榜·错题榜·题库云同步
@@ -11049,6 +11101,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   var URL='https://mnchutmawqguaumzgvoz.supabase.co';
   var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1uY2h1dG1hd3FndWF1bXpndm96Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxODEwNTEsImV4cCI6MjExMjc1NzA1MX0.-Fu3DCGD0TUHtSG4Uh6TEVP0UgxFncVWHn6RLoOGSko';
   var SCOPE_TAG='[PK-DRONE] ';
+  var SYNC_PREFIX='pk_drone_';
+  function cloudScope(s){ return SYNC_PREFIX+String(s||''); }
   var SCOPES={
     rank:'suwu_pk_rank_v1',
     wrongstats:'suwu_pk_wrongstats_v1',
@@ -11200,12 +11254,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   async function openAnnounce(){ ensureAnnouncePanel(); $('announceDialog').classList.add('show'); await loadAnnouncements(); }
 
   // ---------- 排行榜 / 错题榜 / 题库 云同步 ----------
-  function lastKey(scope){ return 'suwu_pk_syncLast_'+scope; }
+  function lastKey(scope){ return 'suwu_pk_syncLast_'+cloudScope(scope); }
   async function syncPull(){
     for(var scope in SCOPES){
       var key=SCOPES[scope];
       try{
-        var cloud=await rpc('pk_sync_get',{p_scope:scope});
+        var cloud=await rpc('pk_sync_get',{p_scope:cloudScope(scope)});
         if(cloud===null||cloud===undefined) continue;
         var cloudStr=JSON.stringify(cloud);
         var localStr=localStorage.getItem(key)||'';
@@ -11225,7 +11279,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var last=localStorage.getItem(lastKey(scope));
       if(localStr===last) continue;
       try{
-        await rpc('pk_sync_set',{p_scope:scope,p_data:JSON.parse(localStr)});
+        await rpc('pk_sync_set',{p_scope:cloudScope(scope),p_data:JSON.parse(localStr)});
         localStorage.setItem(lastKey(scope),localStr);
       }catch(e){}
     }
@@ -11243,22 +11297,22 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     rpc:rpc, ping:ping,
     reloadAnnouncements:loadAnnouncements,
     syncPull:syncPull, syncPush:syncPush,
-    scopes:SCOPES, scope:SCOPE_TAG, url:URL
+    scopes:SCOPES, scope:SCOPE_TAG, syncPrefix:SYNC_PREFIX, cloudScope:cloudScope, url:URL
   };
 })();
 
 </script>
 <script>/* v68-online-room */
 /* ============================================================
-   v68 在线双人对战（房间码 + 轮询版）
+   v75 在线双人对战（房间码 + 轮询版）
    房主=蓝方，加入者=红方；同题库/同题目顺序/同步作答
-   v1 不含道具技能，保证双方判定一致
+   v75：可选技能道具同步；开战后隐藏房间信息；锁定对方操作区
    ============================================================ */
 (function(){
   'use strict';
   var URL='https://mnchutmawqguaumzgvoz.supabase.co';
   var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1uY2h1dG1hd3FndWF1bXpndm96Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxODEwNTEsImV4cCI6MjExMjc1NzA1MX0.-Fu3DCGD0TUHtSG4Uh6TEVP0UgxFncVWHn6RLoOGSko';
-  var online={active:false,code:'',side:'boy',name:'',lastFoeAns:null,finished:false,timer:null,roundPushAt:0,topicId:'',battleStarted:false,lobbyOrder:null,lobbySpecial:0,remoteDevice:''};
+  var online={active:false,code:'',side:'boy',name:'',lastFoeAns:null,finished:false,timer:null,roundPushAt:0,topicId:'',battleStarted:false,lobbyOrder:null,lobbySpecial:0,remoteDevice:'',skills:false,actSeen:{}};
   function $(id){ return document.getElementById(id); }
   async function rpc(name,body){
     var r=await fetch(URL+'/rest/v1/rpc/'+name,{
@@ -11293,13 +11347,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var ua=String(navigator.userAgent||'');
     return /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua)?'phone':'pc';
   }
-  function withDevice(name){
-    var n=String(name||'').replace(/〔dev:(phone|pc)〕/g,'').trim()||'玩家';
-    return n+'〔dev:'+deviceKind()+'〕';
+  function withDevice(name,skills){
+    var n=String(name||'').replace(/〔dev:(phone|pc)〕/g,'').replace(/〔skills:[01]〕/g,'').trim()||'玩家';
+    return n+'〔dev:'+deviceKind()+'〕〔skills:'+(skills?'1':'0')+'〕';
   }
   function readDevice(name){
     var m=String(name||'').match(/〔dev:(phone|pc)〕/);
     return m?m[1]:'';
+  }
+  function readSkills(name){
+    var m=String(name||'').match(/〔skills:([01])〕/);
+    return m?m[1]==='1':false;
   }
   function linkKind(){
     var h=String(location.href||'');
@@ -11314,20 +11372,22 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
     var meCn=me==='phone'?'手机':'电脑', peerCn=peer==='phone'?'手机':'电脑';
     var who=(auto?'已自动识别对方为':'按当前选择对方为')+peerCn;
+    var skillText='；本房技能道具：'+(online.skills?'已开启':'已关闭')+'（房主决定）';
     if(lk==='public'){
-      return who+'：当前是公网链接，双方都可打开邀请链接自动填码，或各自打开同一版本后手动输入同一个房间码。';
+      return who+'：当前是公网链接，双方都可打开邀请链接自动填码，或各自打开同一版本后手动输入同一个房间码。'+skillText;
     }
     if(me==='phone'){
-      return who+'：当前是手机本地/预览链接，对方无法直接打开这个邀请链接。推荐双方各自打开同一版本 HTML，手动输入同一个 6 位房间码；若要发链接直接加入，需要先发布公网。';
+      return who+'：当前是手机本地/预览链接，对方无法直接打开这个邀请链接。推荐双方各自打开同一版本 HTML，手动输入同一个 6 位房间码；若要发链接直接加入，需要先发布公网。'+skillText;
     }
-    return who+'：当前是电脑本地/预览链接，同机可开两个窗口测试；跨设备时推荐双方各自打开同一版本 HTML 后手动输入同一个 6 位房间码，或发布公网后用邀请链接直接加入。';
+    return who+'：当前是电脑本地/预览链接，同机可开两个窗口测试；跨设备时推荐双方各自打开同一版本 HTML 后手动输入同一个 6 位房间码，或发布公网后用邀请链接直接加入。'+skillText;
   }
   function updatePlan(){
-    var info=$('onDeviceInfo'), plan=$('onPlan');
+    var info=$('onDeviceInfo'), plan=$('onPlan'), si=$('onSkillsInfo');
     var lk=linkKind(), lkCn=lk==='public'?'公网链接':(lk==='file'?'本地文件':'本机预览');
     var remote=online.remoteDevice?'<b>'+(online.remoteDevice==='phone'?'📱 手机':'💻 电脑')+'</b>（自动识别）':'<b>待对方加入</b>';
     if(info) info.innerHTML='当前设备：<b>'+(deviceKind()==='phone'?'📱 手机':'💻 电脑')+'</b> · 对方设备：'+remote+' · 当前链接：<b>'+lkCn+'</b>';
     if(plan) plan.textContent=planText();
+    if(si) si.textContent=online.active?('本房技能道具：'+(online.skills?'✅ 已开启':'⛔ 已关闭')+'（房主决定，双方一致）'):'技能道具模式由房主创建房间时选择';
   }
   function toast(msg){
     try{ if(typeof showItemToast==='function'){ showItemToast(msg,''); return; } }catch(e){}
@@ -11366,12 +11426,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       +'<button class="setting-close" id="onClose">✕ 关闭</button>'
       +'<h3>🌐 联网对战（房间码 / 邀请链接）</h3>'
       +'<div class="fb-tip">点击首页联网会自动创建房间并显示房间码；如需加入已有房间，请切到「输入房间码加入」。系统会自动识别双方设备并给出联网方案。</div>'
-      +'<div class="on-device"><span id="onDeviceInfo"></span><div class="on-peer"><label><input type="radio" name="onPeer" value="phone" checked> 对方手机</label><label><input type="radio" name="onPeer" value="pc"> 对方电脑</label></div><div id="onPlan" class="on-plan"></div></div>'
+      +'<div class="on-device"><span id="onDeviceInfo"></span><div class="on-peer"><label><input type="radio" name="onPeer" value="phone" checked> 对方手机</label><label><input type="radio" name="onPeer" value="pc"> 对方电脑</label></div><div id="onPlan" class="on-plan"></div><div id="onSkillsInfo" class="on-skills-info"></div></div>'
       +'<div class="on-tabs"><button class="on-tab on" id="onTabCreate">① 创建房间（蓝方）</button><button class="on-tab" id="onTabJoin">② 输入房间码加入（红方）</button></div>'
       +'<div class="on-grid">'
       +'<div class="on-card"><b>① 创建房间（蓝方）</b>'
       +'<input id="onHostName" class="on-input" maxlength="20" placeholder="你的名字">'
       +'<select id="onTopic" class="on-input">'+opts+'</select>'
+      +'<label class="on-skills"><input type="checkbox" id="onSkills" checked> 启用技能/道具同步模式</label>'
       +'<button class="btn" id="onCreate">创建房间</button>'
       +'<div id="onCode" class="on-code"></div>'
       +'<button class="btn" id="onStartBattle" type="button" style="display:none">进入对战（好友加入后可用）</button></div>'
@@ -11399,9 +11460,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('onTabCreate').onclick=function(){ setTab('create'); };
     $('onTabJoin').onclick=function(){ setTab('join'); };
     setTab('create');
-    Array.prototype.forEach.call(d.querySelectorAll('input[name="onPeer"]'),function(r){
-      r.onchange=updatePlan;
-    });
+    Array.prototype.forEach.call(d.querySelectorAll('input[name="onPeer"]'),function(r){ r.onchange=updatePlan; });
     updatePlan();
     return d;
   }
@@ -11410,6 +11469,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     ensureDialog();
     var d=$('onlineDialog'); d.classList.add('show');
     if(online.active&&online.code){
+      if(online.battleStarted){ hideBadge(); toast('对战进行中，房间码已隐藏'); return; }
       showBadge(); updatePlan();
       toast('当前房间码：'+online.code);
       return;
@@ -11433,7 +11493,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   setTimeout(applyInviteFromUrl,700);
 
-  // ---------- 房间码常驻标签 ----------
+  // ---------- 房间码标签：只在大厅显示 ----------
   function ensureBadge(){
     var b=$('onRoomBadge');
     if(!b){
@@ -11443,6 +11503,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return b;
   }
   function showBadge(){
+    if(online.battleStarted){ hideBadge(); return; }
     var b=ensureBadge(), link=inviteUrl(online.code);
     b.innerHTML='<div class="on-room-main">🌐 房间码 <b>'+esc(online.code)+'</b> · 你执'
       +(online.side==='boy'?'💙蓝方':'❤️红方')
@@ -11465,8 +11526,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       toast(ok?'邀请链接已复制，发给好友打开即可加入':'请手动复制上方邀请链接');
     };
   }
+  function hideBadge(){ try{ var b=$('onRoomBadge'); if(b) b.style.display='none'; }catch(e){} }
   function prepBattle(tid){
-    // 必须走正常开局流程：先切到对战画面，再初始化，否则停在首页
+    // 联网模式固定双方英雄，避免技能效果因本地英雄不同而分叉
+    if(online.active){
+      try{ state.heroes={boy:{id:'lamb'},girl:{id:'explorer'}}; }catch(e){}
+    }
     try{ if(typeof showFlow==='function') showFlow('battle'); }catch(e){}
     if(!state.heroes){
       try{
@@ -11512,7 +11577,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     else if(online.lobbySpecial) state.specialRoundNo=online.lobbySpecial;
     state.idx=(room&&Number(room.round))||0;
     try{ loadQuestion(); }catch(e){}
-    showBadge();
+    hideBadge(); applyOnlineLock();
     toast('✅ 好友已加入，开始在线对战');
   }
 
@@ -11520,15 +11585,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   async function createRoom(){
     try{
       var name=$('onHostName').value.trim()||'玩家', tid=$('onTopic').value;
+      var sk=$('onSkills'); var skills=!sk||!!sk.checked;
       var lobby=makeLobbyOrder(tid);
-      var code=await rpc('room_create',{p_topic:tid,p_order:lobby.order,p_special:lobby.special,p_host:withDevice(name)});
+      var code=await rpc('room_create',{p_topic:tid,p_order:lobby.order,p_special:lobby.special,p_host:withDevice(name,skills)});
       online.active=true; online.code=code; online.side='boy'; online.name=name; online.finished=false; online.lastFoeAns=null;
-      online.roundPushAt=0; online.topicId=tid; online.battleStarted=false; online.lobbyOrder=lobby.order; online.lobbySpecial=lobby.special; online.remoteDevice=''; updatePlan();
+      online.roundPushAt=0; online.topicId=tid; online.battleStarted=false; online.lobbyOrder=lobby.order; online.lobbySpecial=lobby.special; online.remoteDevice=''; online.skills=skills; online.actSeen={}; updatePlan();
       var link=inviteUrl(code);
       $('onCode').innerHTML='房间码：<b style="color:#ffe082;font-size:22px;letter-spacing:3px">'+esc(code)+'</b>'
+        +'<br>技能道具：'+(skills?'✅ 已开启':'⛔ 已关闭')
         +'<br>把房间码发给好友，或复制下面的邀请链接：'
         +'<input class="on-input on-code-link" type="text" readonly value="'+esc(link)+'">'
-        +'<br><span class="on-lobby-tip">好友加入后会自动进入对战；也可直接点下方按钮进入。</span>';
+        +'<br><span class="on-lobby-tip">好友加入后会自动进入对战；开战后顶部房间码会自动隐藏。</span>';
       var sb=$('onStartBattle'); if(sb){ sb.style.display='inline-block'; sb.textContent='进入对战'; }
       showBadge(); startPoll();
       toast('✅ 房间 '+code+' 已创建，先复制房间码给好友');
@@ -11539,20 +11606,65 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var code=String($('onJoinCode').value||'').trim().toUpperCase();
       var name=$('onGuestName').value.trim()||'玩家';
       if(code.length!==6){ $('onJoinMsg').textContent='请输入 6 位房间码'; return; }
-      var room=await rpc('room_join',{p_code:code,p_guest:withDevice(name)});
+      var room=await rpc('room_join',{p_code:code,p_guest:withDevice(name,false)});
       if(!room){ $('onJoinMsg').textContent='房间不存在'; return; }
-      online.remoteDevice=readDevice(room.host_name); updatePlan();
+      online.remoteDevice=readDevice(room.host_name);
+      online.skills=readSkills(room.host_name);
       prepBattle(room.topic_id);
       state.order=room.order_ids||state.order;
       state.specialRoundNo=room.special_no||state.specialRoundNo;
       state.idx=room.round||0;
       loadQuestion();
       online.active=true; online.code=room.code; online.side='girl'; online.name=name; online.finished=false; online.lastFoeAns=null;
-      online.roundPushAt=0; online.topicId=room.topic_id; online.battleStarted=true; online.lobbyOrder=null; online.lobbySpecial=0;
+      online.roundPushAt=0; online.topicId=room.topic_id; online.battleStarted=true; online.lobbyOrder=null; online.lobbySpecial=0; online.actSeen={}; updatePlan();
       $('onlineDialog').classList.remove('show');
-      showBadge(); startPoll();
-      toast('✅ 已加入房间 '+code+'（你执红方），顶部可复制邀请链接');
+      hideBadge(); applyOnlineLock(); startPoll();
+      toast('✅ 已加入房间 '+code+'（你执红方，技能道具'+(online.skills?'已开启':'已关闭')+'）');
     }catch(e){ toast('加入失败：'+e.message); }
+  }
+
+  // ---------- 技能/道具同步 ----------
+  function actScope(side){ return 'pk_room_'+String(online.code||'').toLowerCase()+'_acts_'+side; }
+  function actId(){ return Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10); }
+  function seededCall(seed,fn,ctx,args){
+    var native=Math.random, x=(Number(seed)>>>0)||1;
+    Math.random=function(){ x=(Math.imul(x,1664525)+1013904223)>>>0; return x/4294967296; };
+    try{ return fn.apply(ctx,args||[]); }finally{ Math.random=native; }
+  }
+  async function publishAction(fn,args,seed){
+    if(!online.active||!online.skills||!online.battleStarted) return;
+    var act={id:actId(),side:online.side,fn:fn,args:args,seed:seed,round:Number(state.idx)||0,ts:Date.now()};
+    try{
+      var scope=actScope(online.side);
+      var log=await rpc('pk_sync_get',{p_scope:scope});
+      var arr=(log&&Array.isArray(log.actions))?log.actions:[];
+      arr.push(act); if(arr.length>120) arr=arr.slice(-120);
+      await rpc('pk_sync_set',{p_scope:scope,p_data:{actions:arr}});
+    }catch(e){}
+  }
+  async function pullActions(){
+    if(!online.active||!online.skills||!online.battleStarted) return;
+    var sides=['boy','girl'], i, j;
+    for(i=0;i<sides.length;i++){
+      if(sides[i]===online.side) continue;
+      try{
+        var log=await rpc('pk_sync_get',{p_scope:actScope(sides[i])});
+        var arr=(log&&Array.isArray(log.actions))?log.actions:[];
+        for(j=0;j<arr.length;j++){
+          (function(act){
+            if(!act||act.side!==sides[i]||!act.id||online.actSeen[act.id]) return;
+            online.actSeen[act.id]=1;
+            if(Number(act.round)!==Number(state.idx)) return;
+            var a=act.args||[];
+            try{
+              if(act.fn==='useItem'&&origUseItem) seededCall(act.seed,origUseItem,window,[a[0],a[1],null]);
+              else if(act.fn==='useUltimate'&&origUseUltimate) seededCall(act.seed,origUseUltimate,window,[a[0]]);
+              else if(act.fn==='buyShopItem'&&origBuyShop) seededCall(act.seed,origBuyShop,window,[a[0],a[1]]);
+            }catch(e){}
+          })(arr[j]);
+        }
+      }catch(e){}
+    }
   }
 
   // ---------- 同步 ----------
@@ -11576,9 +11688,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         if(online.side==='boy'&&room.guest_name) enterRoomBattle(room);
         return;
       }
+      pullActions();
       var rv=Number(room.round||0);
       if(rv!==Number(state.idx)){
-        // 房主刚本地翻题、云端 round 尚未落库时，不能让轮询把本地题号拉回旧值
         if(online.side==='boy'&&rv<Number(state.idx)&&Date.now()-online.roundPushAt<3000) return;
         state.idx=rv; online.lastFoeAns=null; loadQuestion(); return;
       }
@@ -11591,7 +11703,61 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }catch(e){}
   }
 
+  // ---------- 对方区域锁定 ----------
+  function setLocked(el,on){ if(el) el.classList.toggle('pk-online-foe-locked',!!on); }
+  function lockTargets(team){
+    var up=team==='boy'?'shopDockBoy':'shopDockGirl';
+    var shop=team==='boy'?'shopBoy':'shopGirl';
+    return [
+      document.querySelector('#arena .side.'+team),
+      $((team==='boy'?'boy':'girl')+'Items'),
+      $((team==='boy'?'boy':'girl')+'Ult'),
+      $((team==='boy'?'boy':'girl')+'Lock'),
+      $((team==='boy'?'boy':'girl')+'Skip'),
+      $(up), $(shop)
+    ].filter(Boolean);
+  }
+  function applyOnlineLock(){
+    var active=!!(online.active&&online.battleStarted);
+    if(!active){
+      ['boy','girl'].forEach(function(t){ lockTargets(t).forEach(function(el){ setLocked(el,false); }); });
+      return;
+    }
+    var foe=online.side==='boy'?'girl':'boy';
+    ['boy','girl'].forEach(function(t){
+      var block=t===foe||!online.skills;
+      lockTargets(t).forEach(function(el){ setLocked(el,block); });
+    });
+  }
+  setInterval(applyOnlineLock,400); setTimeout(applyOnlineLock,400);
+  function isLockedTarget(el){
+    if(!el) return false;
+    var nodes=[],i;
+    ['boy','girl'].forEach(function(t){ nodes=nodes.concat(lockTargets(t)); });
+    for(i=0;i<nodes.length;i++){
+      if(nodes[i].classList.contains('pk-online-foe-locked')&&(nodes[i]===el||nodes[i].contains(el))) return true;
+    }
+    return false;
+  }
+  function blockFoePointer(e){
+    if(!online.active||!online.battleStarted) return;
+    if(isLockedTarget(e.target)){ e.preventDefault(); e.stopPropagation(); toast('联网对战：不能操作对方答案或商店'); }
+  }
+  document.addEventListener('pointerdown',blockFoePointer,true);
+  document.addEventListener('touchstart',blockFoePointer,{capture:true,passive:false});
+  document.addEventListener('keydown',function(e){
+    if(!online.active||!online.battleStarted||online.side!=='girl') return;
+    if(/INPUT|TEXTAREA|SELECT/i.test(e.target&&e.target.tagName||'')) return;
+    var k=String(e.key||'');
+    if(/^[0-9a-zA-Z]$/.test(k)||k==='Enter'||k===' '){
+      e.preventDefault(); e.stopPropagation(); toast('联网对战：红方不能用键盘操作蓝方');
+    }
+  },true);
+
   // ---------- 包装原函数 ----------
+  var origUseItem=typeof window.useItem==='function'?window.useItem:null;
+  var origUseUltimate=typeof window.useUltimate==='function'?window.useUltimate:null;
+  var origBuyShop=typeof window.buyShopItem==='function'?window.buyShopItem:null;
   var _origSelect=typeof selectOpt==='function'?selectOpt:null;
   if(_origSelect){
     window.selectOpt=function(t,i){
@@ -11605,7 +11771,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   if(_origNext){
     window.next=function(){
       if(online.active){
-        if(online.side==='girl') return; // 红方跟随房主推进
+        if(online.side==='girl') return;
         var r=_origNext.apply(this,arguments);
         online.roundPushAt=Date.now();
         rpc('room_round',{p_code:online.code,p_round:state.idx}).catch(function(){});
@@ -11623,22 +11789,96 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         rpc('room_finish',{p_code:online.code}).catch(function(){});
       }
       var r=_origEnd.apply(this,arguments);
-      online.active=false; stopPoll();
-      try{ var badge=$('onRoomBadge'); if(badge) badge.style.display='none'; }catch(e){}
+      online.active=false; stopPoll(); hideBadge(); applyOnlineLock();
       return r;
     };
   }
-  // v1 在线模式禁用道具/大招，避免双方状态分叉
-  ['useItem','useUltimate'].forEach(function(fn){
-    var orig=typeof window[fn]==='function'?window[fn]:null;
+  function wrapSkill(fn,orig){
     if(!orig) return;
     window[fn]=function(){
-      if(online.active){ toast('在线对战 v1 暂不支持道具技能'); return false; }
-      return orig.apply(this,arguments);
+      var args=Array.prototype.slice.call(arguments), t=args[0], self=this;
+      if(online.active&&online.battleStarted){
+        if(!online.skills){ toast('本房间未开启技能道具模式'); return false; }
+        if(t!==online.side){ toast('联网对战不能替对方使用技能道具'); return false; }
+        var seed=(Math.random()*4294967295)>>>0;
+        var r=seededCall(seed,orig,self,args);
+        publishAction(fn,args,seed);
+        return r;
+      }
+      return orig.apply(self,args);
     };
-  });
+  }
+  wrapSkill('useItem',origUseItem);
+  wrapSkill('useUltimate',origUseUltimate);
+  if(origBuyShop){
+    window.buyShopItem=function(){
+      var args=Array.prototype.slice.call(arguments), self=this;
+      if(online.active&&online.battleStarted){
+        if(!online.skills){ toast('本房间未开启技能道具模式'); return false; }
+        if(args[1]!==online.side){ toast('联网对战不能替对方购买道具'); return false; }
+        var seed=(Math.random()*4294967295)>>>0;
+        var r=seededCall(seed,origBuyShop,self,args);
+        publishAction('buyShopItem',args,seed);
+        return r;
+      }
+      return origBuyShop.apply(self,args);
+    };
+  }
 
   window.__onlineRoom={online:online,rpc:rpc,open:openDialog,create:createRoom,join:joinRoom,poll:poll,url:URL};
+})();
+
+</script>
+<script>/* v75-wrong-clear */
+/* v75-wrong-clear：错题排行榜本版本清零 */
+(function(){
+  'use strict';
+  var PWD='66668888';
+  var PREFIX='pk_drone_';
+  function $(id){ return document.getElementById(id); }
+  function toast(msg){
+    try{ if(typeof showItemToast==='function'){ showItemToast(msg,''); return; } }catch(e){}
+    try{ if(window.toast) window.toast(msg); }catch(e){}
+  }
+  async function clearWrong(){
+    try{ localStorage.removeItem('suwu_pk_wrongstats_v1'); }catch(e){}
+    try{ localStorage.removeItem('suwu_pk_syncLast_'+PREFIX+'wrongstats'); }catch(e){}
+    try{
+      if(window.__cloudExtras&&typeof window.__cloudExtras.rpc==='function'){
+        await window.__cloudExtras.rpc('pk_sync_set',{p_scope:PREFIX+'wrongstats',p_data:{}});
+      }
+    }catch(e){}
+    var msg=$('wrongClearMsg'); if(msg) msg.textContent='✅ 本版本错题库已清零';
+    var btn=$('btnWrongRank'); if(btn) btn.click();
+    toast('✅ 本版本错题库已清零');
+  }
+  function ensure(){
+    var p=$('statsPanel');
+    if(!p||!p.classList.contains('show')) return;
+    var h=p.querySelector('h3');
+    if(!h||String(h.textContent).indexOf('错题排行榜')<0) return;
+    if(p.querySelector('.wrong-clear-box')) return;
+    var box=document.createElement('div');
+    box.className='wrong-clear-box';
+    box.innerHTML='<span class="wrong-clear-label">本版本错题库独立</span>'
+      +'<input id="wrongClearPwd" class="wrong-clear-pwd" type="password" maxlength="20" placeholder="清零密码">'
+      +'<button id="wrongClearBtn" class="wrong-clear-btn" type="button">清零</button>'
+      +'<span id="wrongClearMsg" class="wrong-clear-msg"></span>';
+    if(h.parentNode) h.parentNode.insertBefore(box,h.nextSibling);
+    $('wrongClearBtn').onclick=function(){
+      var inp=$('wrongClearPwd'), pw=String(inp&&inp.value||'').trim();
+      if(pw!==PWD){
+        var msg=$('wrongClearMsg'); if(msg) msg.textContent='密码不正确';
+        if(inp){ inp.value=''; inp.focus(); }
+        return;
+      }
+      clearWrong();
+    };
+    $('wrongClearPwd').onkeydown=function(e){
+      if(e.key==='Enter'){ e.preventDefault(); $('wrongClearBtn').click(); }
+    };
+  }
+  setInterval(ensure,300); setTimeout(ensure,500);
 })();
 
 </script>
