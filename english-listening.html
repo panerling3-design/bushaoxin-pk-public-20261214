@@ -2720,6 +2720,10 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 
 
 
+
+
+
+
 /* ===== v77 star visibility START ===== */
 @keyframes fxBlink{0%,58%{opacity:.92}59%,76%{opacity:0}77%,100%{opacity:.92}}
 /* ===== v77 star visibility END ===== */
@@ -10427,6 +10431,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 
 
+
+
+
+
+
+
 <script>/* v76-online-room */
 /* ============================================================
    v76 在线双人对战（房间码 + 轮询版）
@@ -10785,8 +10795,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         +'<input class="on-input on-code-link" type="text" readonly value="'+esc(link)+'">'
         +'<br><span class="on-lobby-tip">好友加入后自动进入英雄选择页，房间码届时会隐藏。</span>';
       var sb=$('onStartBattle'); if(sb){ sb.style.display='inline-block'; sb.textContent='进入英雄选择'; }
+      // 选题后必须停留在这个「创建房间 / 等待对方加入」页面，不要自动进英雄页
+      var dlg=$('onlineDialog'); if(dlg) dlg.classList.add('show'); updatePlan();
       showBadge(); startPoll();
-      toast('✅ 房间 '+code+' 已创建，请复制房间码给好友');
+      toast('✅ 房间 '+code+' 已创建，请把房间码或邀请链接发给好友，等待对方加入');
     }catch(e){ var c=$('onCode'); if(c) c.textContent='创建失败：'+e.message; toast('创建失败：'+e.message); }
   }
   async function joinRoom(){
