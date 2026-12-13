@@ -11360,6 +11360,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 
 
+
+
 <script>/* v76-online-room */
 /* ============================================================
    v76 在线双人对战（房间码 + 轮询版）
@@ -11575,6 +11577,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     };
   }
   function hideBadge(){ try{ var b=$('onRoomBadge'); if(b) b.style.display='none'; }catch(e){} }
+  // 离开联网模式（切到其它对战模式/返回首页）：清房号标签与在线状态，避免继续同步或拦截普通模式
+  function leaveOnline(){
+    online.active=false; online.code=''; online.heroPhase=false; online.battleStarted=false;
+    online.finished=false; online.pendingHost=false; online.lastFoeAns=null; online.actSeen={};
+    online.remoteDevice=''; online.hostName=''; online.guestName=''; online.meta={};
+    stopPoll(); hideBadge();
+    try{ var dg=$('onlineDialog'); if(dg) dg.classList.remove('show'); }catch(e){}
+    applyHeroLock(); applyOnlineLock();
+  }
+  setInterval(function(){
+    var b=$('onRoomBadge');
+    if(b&&b.style.display!=='none'&&!online.active) hideBadge();
+  },500);
   function metaScope(){ return 'pk_room_'+String(online.code||'').toLowerCase()+'_meta'; }
   function heroScope(side){ return 'pk_room_'+String(online.code||'').toLowerCase()+'_hero_'+side; }
   async function writeMeta(){
@@ -11907,6 +11922,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       return r;
     };
   }
+  // 切到其它模式（正式PK/测试/人机/再战）或返回首页时，退出联网会话并隐藏房号
+  var _origStartBattle=typeof window.startBattle==='function'?window.startBattle:null;
+  if(_origStartBattle){
+    window.startBattle=function(){
+      if(!online.pendingHost) leaveOnline();
+      return _origStartBattle.apply(this,arguments);
+    };
+  }
+  var _origBackHome=typeof window.backToHome==='function'?window.backToHome:null;
+  if(_origBackHome){
+    window.backToHome=function(){ leaveOnline(); return _origBackHome.apply(this,arguments); };
+  }
+
   if(origEnterHero){
     window.enterHeroScreen=function(){
       var r=origEnterHero.apply(this,arguments);
@@ -11988,7 +12016,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     };
   }
 
-  window.__onlineRoom={online:online,rpc:rpc,open:openDialog,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,url:URL,meta:metaScope,pick:heroScope};
+  window.__onlineRoom={online:online,rpc:rpc,open:openDialog,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,leave:leaveOnline,url:URL,meta:metaScope,pick:heroScope};
 })();
 
 </script>
