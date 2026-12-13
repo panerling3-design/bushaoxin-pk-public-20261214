@@ -2539,32 +2539,7 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 
 
 
-/* ===== v62 CSS START ===== */
-#startScreen .start-actions #btnAIMode{
-  background:linear-gradient(180deg,#7b3fc0 0%,#4a1d7d 55%,#2e1052 100%)!important;
-  border:2px solid rgba(198,124,255,.85)!important; color:#f0d4ff!important;
-  box-shadow:0 0 12px rgba(186,104,255,.5),0 4px 0 #1e0a36,inset 0 2px 0 rgba(255,255,255,.35)!important;
-  --gc:#ba68ff;
-}
-#aiModeDialog .ai-side-opt,#aiModeDialog .ai-diff-opt{
-  background:rgba(20,10,40,.85); letter-spacing:.5px;
-}
-#aiModeDialog .ai-diff-opt:hover,#aiModeDialog .ai-side-opt:hover{ filter:brightness(1.2); }
-#aiModeDialog .setting-box{ background:linear-gradient(160deg,rgba(40,16,72,.97),rgba(12,6,26,.98)); border-color:rgba(186,104,255,.5); }
-#aiModeDialog h3,#aiRankDialog h3{ color:#e3b3ff; text-shadow:0 0 14px rgba(186,104,255,.6); }
-/* 人机模式：锁定电脑方阵地，玩家不可操作（鼠标/触屏） */
-#arena .side.ai-locked{ pointer-events:none !important; touch-action:none !important; }
-#arena .side.ai-locked .answers-wrap,
-#arena .side.ai-locked .items-bar,
-#arena .side.ai-locked .ult-btn,
-#arena .side.ai-locked .shop-open-btn,
-#arena .side.ai-locked .shop-dock,
-#arena .side.ai-locked .lock-btn{ filter:grayscale(.35) brightness(.85); }
-.ai-control-tag{ position:absolute; top:8px; right:10px; z-index:9; pointer-events:none !important;
-  background:rgba(74,29,125,.92); color:#e3b3ff; border:1px solid rgba(186,104,255,.7);
-  padding:3px 9px; border-radius:12px; font-size:11px; font-weight:800; letter-spacing:.5px;
-  box-shadow:0 0 10px rgba(186,104,255,.4); }
-/* ===== v62 CSS END ===== */
+
 
 
 
@@ -2752,6 +2727,33 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 /* ===== v77 star visibility START ===== */
 @keyframes fxBlink{0%,58%{opacity:.92}59%,76%{opacity:0}77%,100%{opacity:.92}}
 /* ===== v77 star visibility END ===== */
+
+/* ===== v62 CSS START ===== */
+#startScreen .start-actions #btnAIMode{
+  background:linear-gradient(180deg,#7b3fc0 0%,#4a1d7d 55%,#2e1052 100%)!important;
+  border:2px solid rgba(198,124,255,.85)!important; color:#f0d4ff!important;
+  box-shadow:0 0 12px rgba(186,104,255,.5),0 4px 0 #1e0a36,inset 0 2px 0 rgba(255,255,255,.35)!important;
+  --gc:#ba68ff;
+}
+#aiModeDialog .ai-side-opt,#aiModeDialog .ai-diff-opt{
+  background:rgba(20,10,40,.85); letter-spacing:.5px;
+}
+#aiModeDialog .ai-diff-opt:hover,#aiModeDialog .ai-side-opt:hover{ filter:brightness(1.2); }
+#aiModeDialog .setting-box{ background:linear-gradient(160deg,rgba(40,16,72,.97),rgba(12,6,26,.98)); border-color:rgba(186,104,255,.5); }
+#aiModeDialog h3,#aiRankDialog h3{ color:#e3b3ff; text-shadow:0 0 14px rgba(186,104,255,.6); }
+/* 人机模式：锁定电脑方阵地，玩家不可操作（鼠标/触屏） */
+#arena .side.ai-locked{ pointer-events:none !important; touch-action:none !important; }
+#arena .side.ai-locked .answers-wrap,
+#arena .side.ai-locked .items-bar,
+#arena .side.ai-locked .ult-btn,
+#arena .side.ai-locked .shop-open-btn,
+#arena .side.ai-locked .shop-dock,
+#arena .side.ai-locked .lock-btn{ filter:grayscale(.35) brightness(.85); }
+.ai-control-tag{ position:absolute; top:8px; right:10px; z-index:9; pointer-events:none !important;
+  background:rgba(74,29,125,.92); color:#e3b3ff; border:1px solid rgba(186,104,255,.7);
+  padding:3px 9px; border-radius:12px; font-size:11px; font-weight:800; letter-spacing:.5px;
+  box-shadow:0 0 10px rgba(186,104,255,.4); }
+/* ===== v62 CSS END ===== */
 </style>
 <!-- PK-V74-MONKEY-ULT: 8424.mp3 md5=20cfd95533f8ae2e54312c86e03adbbd -->
 </head>
@@ -17495,670 +17497,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 
 
-<script>/* v62-ai-battle */
-/* ============================================================
-   v62 人机对战（BETA）核心逻辑
-   玩家可选蓝方/红方；AI 控制另一方；三难度：简单 / 挑战 / 噩梦
-   独立统计：suwu_pk_ai_rank_v1（人机排行榜） + suwu_pk_ai_herostats_v1（人机英雄胜率）
-   ============================================================ */
-(function(){
-  'use strict';
-  var AI_RANK_KEY='suwu_pk_ai_rank_v1';
-  var AI_HERO_KEY='suwu_pk_ai_herostats_v1';
-  var WRONG_KEY='suwu_pk_wrongstats_v1';   // 错题库（噩梦读取）
-  var HERO_KEY='suwu_pk_herostats_v1';     // 真人英雄胜率（噩梦参考）
 
-  // ---------- 基础工具 ----------
-  function load(k){ try{ var d=JSON.parse(localStorage.getItem(k)||'{}'); return (d&&typeof d==='object')?d:{}; }catch(e){ return {}; } }
-  function save(k,o){ try{ localStorage.setItem(k,JSON.stringify(o)); }catch(e){} }
-  function rnd(a,b){ return a+Math.random()*(b-a); }
-  // 偏态随机：值偏向 a 端（时间短），越靠近 b（时间长）概率越低
-  function skewRnd(a,b,power){ return a+Math.pow(Math.random(),power||2)*(b-a); }
-  function rndInt(a,b){ return Math.floor(rnd(a,b+1)); }
-  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
-  function choice(p){ return Math.random()<p; }
-  function norm(s){ return String(s||'').replace(/<[^>]*>/g,'').replace(/\s+/g,'').trim(); }
-  function hashCode(s){ var h=0; for(var i=0;i<s.length;i++){ h=((h<<5)-h+s.charCodeAt(i))|0; } return 'q'+Math.abs(h).toString(36)+'_'+s.length; }
-  function $(id){ return document.getElementById(id); }
-  function other(t){ return t==='boy'?'girl':'boy'; }
-
-  // ---------- 当前人机对战状态 ----------
-  var ai={
-    active:false,          // 是否处于人机对战
-    team:'girl',           // AI 控制的阵营
-    playerTeam:'boy',      // 玩家阵营
-    diff:'easy',           // easy / hard / nightmare
-    acc:1,                 // 本局 AI 总正确率（每局 roll）
-    plan:null,             // 本局固定答对计划：按题目下标存 true/false
-    planKey:'',            // 计划对应的本局题目序列 + 正确率
-    actual:[],             // 本局实际作答记录（true=答对，false=答错；超时未答不计入）
-    timers:[],             // 本题所有定时器，切题时清理
-    lastRoundWrong:false,  // AI 上一题是否做错（做T家大招用）
-    roundAnswered:false,
-    roundSkillsUsed:{},    // 本题各技能是否已尝试
-    buyDone:false
-  };
-  window.__aiBattle=ai; // 供验证脚本读取
-
-  function clearRoundTimers(){ ai.timers.forEach(function(t){ clearTimeout(t); }); ai.timers=[]; }
-  function later(fn,ms){ var t=setTimeout(fn,ms); ai.timers.push(t); return t; }
-
-  // ---------- 难度参数表 ----------
-  // 答题时机：sec 为本题模式秒数；isListen 为听力/听力专版
-  var DIFF={
-    easy:{
-      name:'简单',
-      // 每局总正确率分布（权重；实际抽取时自动归一化到 100%）
-      accBands:[[0.60,0.10],[0.70,0.10],[0.80,0.20],[0.90,0.30],[1.00,0.20]],
-      // 40/30 秒模式：过半后才答题的概率
-      lateHalf40:0.50,
-      // 25 秒模式：15 秒之后才答题的概率
-      lateAfter15_25:0.30,
-      // 听力 / 20 秒及以下：答题秒数区间
-      shortRange:[5,10],
-      // 技能策略
-      skillStyle:'early',       // 大部分在每题开始 3~10 秒随机
-      skillEarlyRange:[3,10],
-      halfUnansweredChance:0.20,// 玩家过半未答时释放 5 技能的概率
-      skipBuy:true,             // 不购买道具
-      leftoverRounds:3,         // 只剩 3 题技能没放则用掉
-      lateRoundUse:true,
-      leadBuy:0,                // 领先买道具阈值（0=不买）
-      heroStrongChance:0        // 选高胜率英雄概率
-    },
-    hard:{
-      name:'挑战',
-      accBands:[[0.60,0.05],[0.70,0.05],[0.80,0.25],[0.90,0.40],[1.00,0.25]],
-      lateHalf40:0.10,
-      lateAfter15_25:0.10,
-      shortRange:[3,10],
-      skillStyle:'halfAttack',  // 50% 玩家过半未答时放前2进攻+第4干扰或大招
-      halfUnansweredChance:0.50,
-      leftoverRounds:2,
-      lateRoundUse:true,
-      leadBuy:10,               // 领先 10 分开店买 2 件
-      buyCount:2,
-      heroStrongChance:0.20
-    },
-    nightmare:{
-      name:'噩梦',
-      accBands:[[0.80,0.25],[0.90,0.25],[1.00,0.50]],
-      lateHalf40:0.20,
-      lateAfter15_25:0.10,
-      shortRange:[5,8],
-      skillStyle:'smart',       // 读错题库：高错率题放攻击干扰；预知下题高错率提前放第4技能
-      halfUnansweredChance:0.50,
-      leftoverRounds:2,
-      lateRoundUse:true,
-      leadBuy:10,
-      buyCount:2,
-      buyPerRoundChance:0.20,   // 每题答完领先10+再买
-      heroStrongChance:0.50,
-      useWrongBank:true
-    }
-  };
-  function cfg(){ return DIFF[ai.diff]||DIFF.easy; }
-  // 按权重抽本局总正确率档位；权重自动归一化，避免概率表不合计 100% 时出现空档
-  function rollAccuracy(){
-    var bands=cfg().accBands, total=0, i;
-    for(i=0;i<bands.length;i++) total+=Math.max(0,Number(bands[i][1])||0);
-    if(total<=0) return 0.8;
-    var r=Math.random()*total;
-    for(i=0;i<bands.length;i++){
-      r-=Math.max(0,Number(bands[i][1])||0);
-      if(r<0) return Number(bands[i][0]);
-    }
-    return Number(bands[bands.length-1][0]);
-  }
-  // 固定本局答对题数计划：总题数 × 本局正确率，四舍五入；对错位置随机打散
-  function buildAnswerPlan(){
-    var ord=state.order&&state.order.length?state.order:[];
-    if(!ord.length) return;
-    var key=ord.join(',')+'|'+ai.acc;
-    if(ai.plan&&ai.planKey===key) return;
-    var total=ord.length;
-    var right=Math.max(0,Math.min(total,Math.round(total*ai.acc)));
-    var plan=[],i;
-    for(i=0;i<total;i++) plan.push(i<right);
-    for(i=plan.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=plan[i]; plan[i]=plan[j]; plan[j]=t; }
-    ai.plan=plan; ai.planKey=key; ai.actual=[];
-  }
-
-  // ---------- 判断听力模式 ----------
-  function isListeningMode(){
-    try{
-      var q=null;
-      if(state.specialRound&&state.specialQuestion) q=state.specialQuestion;
-      else { var idx=state.order&&state.order[state.idx]; if(idx!=null&&QUESTIONS[idx]) q=QUESTIONS[idx]; }
-      if(q&&q.audio) return true;
-      if(q&&q.src&&/听力|听音|listening/i.test(q.src)) return true;
-      if(q&&q.type&&/听力/.test(q.type)) return true;
-      if(state.topicName&&/听力/.test(state.topicName)) return true;
-      if(typeof TOPICS!=='undefined'&&state.topicId){
-        var tp=TOPICS[state.topicId];
-        if(tp&&/听力/.test((tp.name||'')+(tp.subject||''))) return true;
-      }
-    }catch(e){}
-    return false;
-  }
-  function modeSec(){ try{ var el=$('timeMode'),n=Number(el&&el.value); return (n===20||n===25||n===30||n===40)?n:30; }catch(e){ return 30; } }
-
-  // ---------- 计算本题答题延迟（秒） ----------
-  // “时间过半后才答题”= 答题时刻集中在过半之后的一小段窗口内，
-  // 不是拖到临近超时（否则技能一干扰就必然超时，且体验像卡住）。
-  function answerDelay(){
-    var c=cfg(), sec=modeSec();
-    // 听力模式 / 20 秒及以下：仅在开局区间内随机
-    if(isListeningMode()||sec<=20){ var rg=c.shortRange; return rnd(rg[0],rg[1]); }
-    // 25 秒模式：少数概率在 15 秒后的一小段窗口答题（偏态：越晚概率越低）
-    if(sec===25){
-      if(choice(c.lateAfter15_25)) return skewRnd(15.5,19.5,2);
-      return rnd(3,10);
-    }
-    // 40 / 30 秒模式：过半后才答题，落在 [过半+0.5, 过半+5] 秒窗口（偏态：越接近超时概率越低）
-    if(choice(c.lateHalf40)){ var half=sec/2; return skewRnd(half+0.5,half+5,2); }
-    return rnd(3,9);
-  }
-
-  // ---------- 错题库：某题干的高错率 ----------
-  function hotWrongRate(q){
-    if(!q) return 0;
-    try{
-      var db=load(WRONG_KEY), key=hashCode(norm(q.q)), r=db[key];
-      if(!r||!r.total) return 0;
-      return r.wrong/r.total;
-    }catch(e){ return 0; }
-  }
-  function nextQuestionHighWrong(){
-    try{
-      var ni=state.idx+1, ord=state.order;
-      if(!ord||ni>=ord.length) return false;
-      var q=QUESTIONS[ord[ni]];
-      return hotWrongRate(q)>=0.45;
-    }catch(e){ return false; }
-  }
-
-  // ---------- 英雄胜率：选更强英雄 ----------
-  function heroWinRate(id){
-    var total=0,w=0;
-    try{
-      // 人机英雄胜率优先
-      var db=load(AI_HERO_KEY);
-      Object.keys(db).forEach(function(mk){ var e=db[mk]&&db[mk][id]; if(e){ var n=(e.win||0)+(e.lose||0)+(e.draw||0); total+=n; w+=(e.win||0); } });
-      if(total>0) return w/total;
-      // 退回真人英雄胜率
-      var db2=load(HERO_KEY);
-      Object.keys(db2).forEach(function(mk){ var e=db2[mk]&&db2[mk][id]; if(e){ var n=(e.win||0)+(e.lose||0)+(e.draw||0); total+=n; w+=(e.win||0); } });
-    }catch(e){}
-    return total>0?w/total:0.5;
-  }
-  function strongestHero(){
-    var pool=(typeof HEROES!=='undefined'?HEROES:[]).filter(function(h){ return !h.hidden; });
-    if(!pool.length) return null;
-    var best=null,bw=-1;
-    pool.forEach(function(h){ var r=heroWinRate(h.id)+(Math.random()*0.02); if(r>bw){ bw=r; best=h; } });
-    return best;
-  }
-
-  // ---------- AI 选英雄（玩家先选，AI 随后才选） ----------
-  function aiChooseHero(){
-    if(!ai.active||typeof heroPick==='undefined'||!heroPick.active) return;
-    if(heroPick[ai.team]) return; // AI 已选
-    // ★ 玩家必须先选好英雄，AI 才选（人机模式玩家先选）
-    if(!heroPick[ai.playerTeam]) return;
-    var c=cfg(), chosen=null;
-    if(c.heroStrongChance>0 && choice(c.heroStrongChance)) chosen=strongestHero();
-    if(!chosen){
-      var pool=(typeof HEROES!=='undefined'?HEROES:[]).filter(function(h){ return !h.hidden; });
-      if(pool.length) chosen=pick(pool);
-    }
-    if(chosen && typeof pickHero==='function') pickHero(ai.team,chosen.id,false);
-  }
-
-  // ---------- 记分：人机榜 + 人机英雄胜率 ----------
-  function recordAIMatch(){
-    try{
-      var pScore=state[ai.playerTeam+'Score'], aScore=state[ai.team+'Score'];
-      var result = pScore>aScore?'win':(pScore<aScore?'lose':'draw');
-      var rec={ name:(ai.playerTeam==='boy'?state.boyName:state.girlName)||'玩家',
-        playerTeam:ai.playerTeam, aiTeam:ai.team, diff:ai.diff, diffName:cfg().name,
-        pScore:pScore, aScore:aScore, result:result,
-        topic:state.topicName||'', playerHero:(state.heroes&&state.heroes[ai.playerTeam]&&state.heroes[ai.playerTeam].id)||'',
-        aiHero:(state.heroes&&state.heroes[ai.team]&&state.heroes[ai.team].id)||'', ts:Date.now() };
-      var arr=load(AI_RANK_KEY); if(!Array.isArray(arr)) arr=[];
-      arr.unshift(rec); save(AI_RANK_KEY,arr.slice(0,100));
-      // 人机英雄胜率（按 难度_秒数 分模式）
-      var mk=ai.diff+'_'+modeSec()+'s';
-      var db=load(AI_HERO_KEY), m=db[mk]||(db[mk]={});
-      function upd(id,res){ if(!id) return; var e=m[id]||(m[id]={win:0,lose:0,draw:0}); e[res]++; }
-      var b=state.heroes&&state.heroes.boy&&state.heroes.boy.id;
-      var g=state.heroes&&state.heroes.girl&&state.heroes.girl.id;
-      upd(b, pScore>aScore?(ai.playerTeam==='boy'?'win':'lose'):pScore<aScore?(ai.playerTeam==='boy'?'lose':'win'):'draw');
-      upd(g, aScore>pScore?(ai.team==='girl'?'win':'lose'):aScore<pScore?(ai.team==='girl'?'lose':'win'):'draw');
-      db[mk]=m; save(AI_HERO_KEY,db);
-    }catch(e){}
-  }
-
-  // ---------- 答题：按本局固定计划答对/答错 ----------
-  function aiAnswer(){
-    if(!ai.active||state.revealed||state.gameOver||!state.started) return;
-    var s=state[ai.team];
-    if(!s||s.locked||ai.roundAnswered) return;
-    ai.roundAnswered=true;
-    buildAnswerPlan(); // 首次答题时按本局总题数生成计划
-    var correct=s.correctIdx;
-    var idx=correct;
-    // 本题计划答错才选错误项；被技能超时则会错过本题，真实正确率自然下降
-    var willCorrect=ai.plan&&typeof ai.plan[state.idx]==='boolean'?ai.plan[state.idx]:choice(ai.acc);
-    if(!willCorrect){
-      // 选一个错误且未被排除的选项
-      var cand=[];
-      for(var i=0;i<s.opts.length;i++){ if(i!==correct&&!s.eliminated.includes(i)) cand.push(i); }
-      if(cand.length) idx=pick(cand);
-    }
-    ai.actual.push(idx===correct);
-    try{ selectOpt(ai.team,idx); }catch(e){}
-  }
-
-  // ---------- 技能：使用某个普通道具 ----------
-  function useProp(prop){
-    if(!ai.active||state.revealed||state.gameOver||!state.started) return false;
-    var s=state[ai.team]; if(!s) return false;
-    try{ if(typeof itemUsable==='function'&&!itemUsable(ai.team,prop)) return false; }catch(e){}
-    try{ useItem(ai.team,prop,null); return true; }catch(e){ return false; }
-  }
-  // ---------- 大招：带特殊规则 ----------
-  function useUlt(){
-    if(!ai.active||state.revealed||state.gameOver||!state.started) return false;
-    var hid=typeof heroIdOf==='function'?heroIdOf(ai.team):null;
-    // 做T家：只在自己上一题做错时开
-    if(hid==='writer'&&!ai.lastRoundWrong) return false;
-    // 金钱豹：只在自己比玩家时间少 5 秒以上时开
-    if(hid==='leopard'){
-      var mine=state[ai.team].timeLeft, foe=state[ai.playerTeam].timeLeft;
-      if(!(foe-mine>5)) return false;
-    }
-    try{ useUltimate(ai.team); return true; }catch(e){ return false; }
-  }
-
-  // ---------- 商店购买 ----------
-  function aiBuy(count){
-    if(!ai.active||cfg().skipBuy) return;
-    try{
-      if(state.shops[ai.team].open){ closeShop(ai.team,false); }
-      openShop(ai.team);
-      later(function(){
-        var bought=0;
-        var ids=['double','cut','extra'];
-        for(var i=0;i<count&&i<ids.length;i++){
-          try{ buyShopItem(ids[i],ai.team); bought++; }catch(e){}
-        }
-        // 噩梦：若上架大招道具，把一次购买额度换成大招
-        if(ai.diff==='nightmare'&&state.shops[ai.team].ultOffer){
-          try{ buyShopItem('ultcharge',ai.team); }catch(e){}
-        }
-        later(function(){ try{ closeShop(ai.team,false); }catch(e){} },300);
-      },200);
-    }catch(e){}
-  }
-
-  // ---------- 技能调度 ----------
-  function scheduleSkills(){
-    if(!ai.active) return;
-    var c=cfg(), sec=modeSec();
-    var props=['cut','double','erase','extra']; // 5 技能中的 4 个普通技能（+大招）
-    var roundsLeft=(state.order?state.order.length:0)-state.idx;
-
-    if(c.skillStyle==='early'){
-      // 简单：每题 3~10 秒随机使用一个技能
-      var at=c.skillEarlyRange?rnd(c.skillEarlyRange[0],c.skillEarlyRange[1]):rnd(3,10);
-      later(function(){ if(!state.revealed&&!state[ai.team].locked) useProp(pick(props)); },at*1000);
-    } else if(c.skillStyle==='halfAttack'){
-      // 挑战：玩家过半未答时 50% 放技能
-      var half=sec/2*1000;
-      later(function(){
-        if(!ai.active||state.revealed||state[ai.playerTeam].locked) return;
-        if(!choice(c.halfUnansweredChance)) return;
-        var moves=[function(){useProp('cut');},function(){useProp('double');},function(){useProp('extra');},function(){useUlt();}];
-        moves=shuffle(moves);
-        var n=rndInt(1,3);
-        for(var i=0;i<n;i++) (function(fn){ later(fn,i*250); })(moves[i]);
-      },half);
-    } else if(c.skillStyle==='smart'){
-      // 噩梦：高错率题放攻击干扰；预知下题高错率提前放第4技能（extra）
-      var q=curQuestion();
-      if(hotWrongRate(q)>=0.45){
-        later(function(){ useProp(pick(['cut','double'])); },rnd(2,5)*1000);
-        later(function(){ useUlt(); },rnd(4,7)*1000);
-      }
-      if(nextQuestionHighWrong()){
-        // 上一题提前放第4个干扰选项技能：放在本题结束前（揭晓前）
-        later(function(){ if(!state.revealed) useProp('extra'); },Math.max(1000,(sec-2)*1000));
-      }
-      // 玩家过半未答 50% 攻击
-      var half=sec/2*1000;
-      later(function(){
-        if(!ai.active||state.revealed||state[ai.playerTeam].locked) return;
-        if(!choice(c.halfUnansweredChance)) return;
-        useProp(pick(['cut','double','extra']));
-      },half);
-    }
-
-    // 简单模式：5 技能在玩家过半未答时 20% 概率释放（额外机制）
-    if(ai.diff==='easy'&&c.halfUnansweredChance>0){
-      var half2=sec/2*1000;
-      later(function(){
-        if(!ai.active||state.revealed||state[ai.playerTeam].locked) return;
-        if(!choice(c.halfUnansweredChance)) return;
-        // 5 技能随机挑 1~2 个
-        var all=[function(){useProp('cut');},function(){useProp('double');},function(){useProp('erase');},function(){useProp('extra');},function(){useUlt();}];
-        all=shuffle(all); var n=rndInt(1,2);
-        for(var i=0;i<n;i++) (function(fn){ later(fn,i*300); })(all[i]);
-      },half2+300);
-    }
-
-    // 剩 N 题技能没放：下几题随机时间用掉
-    if(c.lateRoundUse&&roundsLeft<=c.leftoverRounds){
-      later(function(){
-        if(!ai.active||state.revealed) return;
-        useProp(pick(props));
-      },rnd(2,sec-2)*1000);
-    }
-  }
-
-  function curQuestion(){
-    try{ if(state.specialRound&&state.specialQuestion) return state.specialQuestion; }catch(e){}
-    try{ var i=state.order&&state.order[state.idx]; if(i!=null&&QUESTIONS[i]) return QUESTIONS[i]; }catch(e){}
-    return null;
-  }
-
-  // ---------- 每题开始：加载后调度 ----------
-  function onQuestionLoaded(){
-    if(!ai.active) return;
-    clearRoundTimers();
-    ai.roundAnswered=false; ai.roundSkillsUsed={};
-    ai.buyDone=false;
-    buildAnswerPlan(); // 开局即锁定本局答对题数与位置
-    // 答题
-    var delay=answerDelay();
-    later(function(){ aiAnswer(); },delay*1000);
-    // 技能
-    scheduleSkills();
-    // 挑战/噩梦：领先 10 分开店买道具
-    var c=cfg();
-    if(c.leadBuy>0){
-      var mine=state[ai.team+'Score'], foe=state[ai.playerTeam+'Score'];
-      if(mine-foe>=c.leadBuy && !ai.buyDone){
-        ai.buyDone=true;
-        later(function(){ aiBuy(c.buyCount||2); },rnd(1,2.5)*1000);
-      }
-    }
-  }
-
-  // ---------- 每题结束：更新上一题对错、噩梦追加购买 ----------
-  function onRoundReveal(){
-    if(!ai.active) return;
-    var s=state[ai.team];
-    ai.lastRoundWrong=!(s&&s._ok);
-    var c=cfg();
-    if(c.buyPerRoundChance>0){
-      var mine=state[ai.team+'Score'], foe=state[ai.playerTeam+'Score'];
-      if(mine-foe>=c.leadBuy && choice(c.buyPerRoundChance)){
-        later(function(){ aiBuy(c.buyCount||2); },600);
-      }
-    }
-  }
-
-  // ============================================================
-  // 包装原函数
-  // ============================================================
-  var _origLoad=typeof loadQuestion==='function'?loadQuestion:null;
-  if(_origLoad){
-    window.loadQuestion=function(){ _origLoad.apply(this,arguments); onQuestionLoaded(); };
-  }
-  var _origReveal=typeof reveal==='function'?reveal:null;
-  if(_origReveal){
-    window.reveal=function(){ _origReveal.apply(this,arguments); onRoundReveal(); };
-  }
-  // 隐藏 AI 方判语（玩家未答完前）
-  var _origShowVerdict=typeof showSideVerdict==='function'?showSideVerdict:null;
-  if(_origShowVerdict){
-    window.showSideVerdict=function(t,ok,delta){
-      if(ai.active&&t===ai.team&&!state.revealed){
-        var v=$(t+'Verdict');
-        if(v){ v.className='bo-verdict'; v.textContent='🤖 电脑已作答 · 等待你选择…'; v.parentElement.classList.add('judged'); }
-        return; // 不调用原函数，避免 sideResultFx 暴露对错
-      }
-      return _origShowVerdict.apply(this,arguments);
-    };
-  }
-  // 结束对局：写人机榜（真人榜由 testMode 阻止）
-  var _origEnd=typeof endGame==='function'?endGame:null;
-  if(_origEnd){
-    window.endGame=function(){
-      var wasActive=ai.active;
-      var r=_origEnd.apply(this,arguments);
-      if(wasActive){ try{ recordAIMatch(); }catch(e){} }
-      return r;
-    };
-  }
-  // 英雄选择页：AI 自动选英雄（玩家先选）
-  function heroPickDaemon(){
-    if(ai.active&&typeof heroPick!=='undefined'&&heroPick.active&&!heroPick[ai.team]) aiChooseHero();
-  }
-  setInterval(heroPickDaemon,400);
-
-  // ============================================================
-  // 锁定 AI 方交互：玩家不能操作电脑阵营的作答区/技能/商店（鼠标+触屏）
-  // ============================================================
-  function lockAISide(){
-    if(!ai.active||typeof state==='undefined'||!state.started) return;
-    var side=document.querySelector('#arena .side.'+ai.team);
-    if(!side) return;
-    if(!side.classList.contains('ai-locked')){
-      side.classList.add('ai-locked');
-      // 顶部贴一个"电脑控制"提示条（不阻挡，pointer-events:none）
-      if(!side.querySelector('.ai-control-tag')){
-        var tag=document.createElement('div'); tag.className='ai-control-tag';
-        tag.textContent='🤖 电脑控制中 · 不可操作';
-        side.appendChild(tag);
-      }
-    }
-  }
-  function unlockAllSides(){
-    document.querySelectorAll('#arena .side.ai-locked').forEach(function(s){
-      s.classList.remove('ai-locked');
-      var t=s.querySelector('.ai-control-tag'); if(t) t.remove();
-    });
-  }
-  setInterval(lockAISide,300);
-  // 对战结束离开时清理锁定
-  setInterval(function(){ if(!ai.active||(state&&state.gameOver)) unlockAllSides(); },500);
-  // 事件捕获双保险：直接拦截落在 AI 方区域的指针/触摸事件（覆盖动态元素）
-  document.addEventListener('pointerdown',function(e){
-    if(!ai.active||!state||!state.started||state.revealed) return;
-    var side=e.target&&e.target.closest?e.target.closest('#arena .side.'+ai.team):null;
-    if(side){ e.preventDefault(); e.stopPropagation(); }
-  },true);
-  document.addEventListener('touchstart',function(e){
-    if(!ai.active||!state||!state.started||state.revealed) return;
-    var side=e.target&&e.target.closest?e.target.closest('#arena .side.'+ai.team):null;
-    if(side){ e.preventDefault(); e.stopPropagation(); }
-  },true);
-
-  // ============================================================
-  // UI：首页紫按钮 + 难度/阵营弹窗
-  // ============================================================
-  function ensureButton(){
-    var actions=document.querySelector('#startScreen .start-actions');
-    if(!actions) return;
-    if($('btnAIMode')) return;
-    var b=document.createElement('button');
-    b.className='btn'; b.type='button'; b.id='btnAIMode';
-    b.textContent='🤖 人机对战（BETA）';
-    b.setAttribute('style','border-color:rgba(186,104,255,.75);color:#e3b3ff;background:linear-gradient(180deg,#5b2a8c,#34135c)!important;box-shadow:0 0 12px rgba(186,104,255,.45)!important');
-    b.onclick=function(e){ e.stopPropagation(); openAIDialog(); };
-    actions.appendChild(b);
-  }
-  setInterval(ensureButton,1000); setTimeout(ensureButton,400);
-
-  function openAIDialog(){
-    var dlg=$('aiModeDialog');
-    if(!dlg){
-      dlg=document.createElement('div'); dlg.id='aiModeDialog'; dlg.className='setting-panel';
-      dlg.innerHTML='<div class="setting-box" style="width:min(640px,96vw)">'
-        +'<button class="setting-close" id="aiDlgClose">✕ 关闭</button>'
-        +'<h3>🤖 人机对战（BETA）</h3>'
-        +'<div id="aiDlgBody"></div></div>';
-      document.body.appendChild(dlg);
-      $('aiDlgClose').onclick=function(){ dlg.classList.remove('show'); };
-      dlg.onclick=function(e){ if(e.target===dlg) dlg.classList.remove('show'); };
-    }
-    renderAIDialog();
-    dlg.classList.add('show');
-  }
-  function renderAIDialog(){
-    var body=$('aiDlgBody'); if(!body) return;
-    var diffs=[['easy','🌱 简单模式','电脑答题较慢、技能随缘、不买道具，适合练手'],
-               ['hard','⚔️ 挑战模式','电脑会用技能进攻、领先会买道具，20% 选强英雄'],
-               ['nightmare','🔥 噩梦模式','电脑读错题库、预知难题、优先强英雄、疯狂买道具']];
-    var h='<div class="detail-meta" style="line-height:1.8;margin-bottom:12px">'
-      +'① 选择你执教的阵营　② 选择电脑难度　③ 进入选题库开始对战<br>'
-      +'<span style="color:#ffd54f">人机对战成绩单独记录，不影响真人排行榜与错题榜。</span>选手筹码：玩家技能对电脑同样有效。<br>'
-      +'<span style="opacity:.75">电脑开局按难度抽定「本局总正确率」，整局答对题数固定；被技能干扰超时会变成错题。</span></div>';
-    h+='<div style="margin-bottom:10px"><b>🎨 选择阵营</b><div style="display:flex;gap:10px;margin-top:8px">'
-      +'<button class="btn small ai-side-opt" data-side="boy" style="flex:1;border-color:rgba(77,184,255,.7);color:#9fd8ff">💙 我执蓝方（电脑=红方）</button>'
-      +'<button class="btn small ai-side-opt" data-side="girl" style="flex:1;border-color:rgba(255,106,149,.7);color:#ffb3cd">❤️ 我执红方（电脑=蓝方）</button>'
-      +'</div></div>';
-    h+='<div style="margin-bottom:12px"><b>🎯 选择难度</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">';
-    diffs.forEach(function(d){ h+='<button class="btn small ai-diff-opt" data-diff="'+d[0]+'" style="width:100%;text-align:left;padding:10px 14px">'+d[1]+'<div style="font-size:12px;opacity:.8;margin-top:3px">'+d[2]+'</div></button>'; });
-    h+='</div></div>';
-    h+='<div id="aiStartWrap" style="text-align:center;margin-top:14px;color:#ffb0b0;font-size:13px">请先选择阵营与难度</div>';
-    body.innerHTML=h;
-
-    var sel={side:null,diff:null};
-    function upd(){
-      var w=$('aiStartWrap'); if(!w) return;
-      if(sel.side&&sel.diff){
-        w.innerHTML='<button class="btn" id="aiStartBtn" style="border-color:rgba(186,104,255,.8);color:#e3b3ff">⚔️ 开始人机对战</button>';
-        $('aiStartBtn').onclick=function(){ startAI(sel.side,sel.diff); };
-      } else w.textContent='请先选择阵营与难度';
-    }
-    Array.prototype.forEach.call(body.querySelectorAll('.ai-side-opt'),function(b){
-      b.onclick=function(){
-        sel.side=b.dataset.side;
-        Array.prototype.forEach.call(body.querySelectorAll('.ai-side-opt'),function(x){ x.style.outline=x===b?'3px solid #fff':'none'; });
-        upd();
-      };
-    });
-    Array.prototype.forEach.call(body.querySelectorAll('.ai-diff-opt'),function(b){
-      b.onclick=function(){
-        sel.diff=b.dataset.diff;
-        Array.prototype.forEach.call(body.querySelectorAll('.ai-diff-opt'),function(x){ x.style.outline=x===b?'3px solid #fff':'none'; });
-        upd();
-      };
-    });
-  }
-  function startAI(playerSide,diff){
-    ai.active=true; ai.playerTeam=playerSide; ai.team=other(playerSide); ai.diff=diff;
-    ai.lastRoundWrong=false; ai.acc=rollAccuracy();
-    ai.plan=null; ai.planKey=''; ai.actual=[];
-    var dlg=$('aiModeDialog'); if(dlg) dlg.classList.remove('show');
-    // 名字：人机模式自动填占位名，避免真人姓名限赛
-    try{
-      var boyIn=$('boyNameInput'), girlIn=$('girlNameInput');
-      if(boyIn) boyIn.value=(playerSide==='boy'?'你（玩家）':'电脑·'+cfg().name);
-      if(girlIn) girlIn.value=(playerSide==='girl'?'你（玩家）':'电脑·'+cfg().name);
-    }catch(e){}
-    // 走测试模式语义（不计真人榜/参赛），选题流程照常
-    try{ if(typeof startBattle==='function') startBattle('test'); }catch(e){}
-    try{ showItemToast('🤖 人机对战 · '+cfg().name+' · 你执'+(playerSide==='boy'?'蓝方':'红方'),playerSide); }catch(e){}
-  }
-
-  // ============================================================
-  // 人机排行榜：并入总排行榜，作为「人机对战」分类（tab）
-  // ============================================================
-  function renderAIRankHTML(){
-    var arr=load(AI_RANK_KEY); if(!Array.isArray(arr)) arr=[];
-    var h='';
-    if(!arr.length){
-      h='<div class="rank-empty">还没有人机对战记录 🤖<br>去首页点「人机对战」挑战电脑吧！</div>';
-      return h;
-    }
-    h+='<table class="rank-table"><thead><tr>'
-      +'<th>排名</th><th>玩家 / 阵营</th><th>难度</th><th>结果</th><th>比分(玩家:电脑)</th><th>题库</th><th>时间</th>'
-      +'</tr></thead><tbody>';
-    var medals=['<span style="color:#ffd54f;font-weight:900;">Ⅰ</span>','<span style="color:#d7d7d7;font-weight:900;">Ⅱ</span>','<span style="color:#c8855a;font-weight:900;">Ⅲ</span>'];
-    // 玩家胜场优先排序
-    var sorted=arr.slice().sort(function(a,b){
-      var wa=a.result==='win'?2:(a.result==='draw'?1:0), wb=b.result==='win'?2:(b.result==='draw'?1:0);
-      return (b.pScore-b.aScore)-(a.pScore-a.aScore) || wb-wa || b.ts-a.ts;
-    });
-    sorted.slice(0,50).forEach(function(r,i){
-      var res=r.result==='win'?'<span style="color:#69f0ae;font-weight:800">✅ 玩家胜</span>'
-             :r.result==='lose'?'<span style="color:#ff8a80;font-weight:800">❌ 电脑胜</span>'
-             :'<span style="color:var(--gold);font-weight:800">🤝 平局</span>';
-      var diffColor=(r.diff==='nightmare'?'#ff6b6b':r.diff==='hard'?'#ffd54f':'#69f0ae');
-      var d=new Date(r.ts);
-      var date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-      h+='<tr>'
-        +'<td class="rank-medal">'+(medals[i]||(i+1))+'</td>'
-        +'<td style="font-weight:800">'+escHtml(r.name||'玩家')+'<div class="rank-mini">你执'+(r.playerTeam==='boy'?'💙蓝方':'❤️红方')+'</div></td>'
-        +'<td style="color:'+diffColor+';font-weight:800">'+(r.diffName||'')+'</td>'
-        +'<td>'+res+'</td>'
-        +'<td style="font-weight:800">'+r.pScore+' : '+r.aScore+'</td>'
-        +'<td class="rank-mini">'+escHtml(r.topic||'')+'</td>'
-        +'<td class="rank-mini">'+date+'</td>'
-        +'</tr>';
-    });
-    h+='</tbody></table>';
-    return h;
-  }
-  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
-
-  function ensureAITab(){
-    var tabs=document.querySelector('.rank-tabs');
-    if(!tabs||$('rankTabAI')) return;
-    var t=document.createElement('div'); t.className='rank-tab'; t.id='rankTabAI'; t.dataset.tab='ai';
-    t.textContent='🤖 人机对战';
-    // 动态追加的 tab 不在原 forEach 绑定内，单独绑定点击
-    t.onclick=function(){ state.rankTab='ai'; renderRank(); };
-    tabs.appendChild(t);
-  }
-  setInterval(ensureAITab,1000); setTimeout(ensureAITab,400);
-
-  // 包装 renderRank：ai 分类时渲染人机榜，并同步 tab 高亮
-  var _origRenderRank=typeof renderRank==='function'?renderRank:null;
-  if(_origRenderRank){
-    window.renderRank=function(){
-      if(typeof state!=='undefined'&&state.rankTab==='ai'){
-        // 高亮同步（原函数只按 data-tab 切换，这里补 ai）
-        document.querySelectorAll('.rank-tab').forEach(function(x){ x.classList.toggle('active',x.dataset.tab==='ai'); });
-        var box=$('rankContent'); if(box) box.innerHTML=renderAIRankHTML();
-        return;
-      }
-      return _origRenderRank.apply(this,arguments);
-    };
-    // 进入排行榜时确保 ai tab 已注入
-    var _origOpenRank=typeof openRank==='function'?openRank:null;
-    if(_origOpenRank){
-      window.openRank=function(){ ensureAITab(); return _origOpenRank.apply(this,arguments); };
-    }
-  }
-
-  // 供验证脚本调用
-  window.__aiAPI={
-    startAI:startAI, answerDelay:answerDelay, rollAccuracy:rollAccuracy,
-    buildAnswerPlan:buildAnswerPlan, aiAnswer:aiAnswer,
-    openAIDialog:openAIDialog,
-    getRank:function(){ return load(AI_RANK_KEY); },
-    getHeroStats:function(){ return load(AI_HERO_KEY); },
-    setAcc:function(v){ ai.acc=v; },
-    renderAIRankHTML:renderAIRankHTML
-  };
-})();
-
-</script>
 <script>/* v64-roundcount */
 (function(){
   function roundCount(){ var el=document.getElementById('roundCount'), n=Number(el&&el.value); return n===10?10:20; }
@@ -19715,6 +19054,734 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   };
   window.__ttsRobust=true;
   window.__ttsRobustVer='v79';
+})();
+
+</script>
+<script>/* v62-ai-battle */
+/* ============================================================
+   v62 人机对战（BETA）核心逻辑
+   玩家可选蓝方/红方；AI 控制另一方；三难度：简单 / 挑战 / 噩梦
+   独立统计：suwu_pk_ai_rank_v1（人机排行榜） + suwu_pk_ai_herostats_v1（人机英雄胜率）
+   ============================================================ */
+(function(){
+  'use strict';
+  var AI_RANK_KEY='suwu_pk_ai_rank_v1';
+  var AI_HERO_KEY='suwu_pk_ai_herostats_v1';
+  var WRONG_KEY='suwu_pk_wrongstats_v1';   // 错题库（噩梦读取）
+  var HERO_KEY='suwu_pk_herostats_v1';     // 真人英雄胜率（噩梦参考）
+
+  // ---------- 基础工具 ----------
+  function load(k){ try{ var d=JSON.parse(localStorage.getItem(k)||'{}'); return (d&&typeof d==='object')?d:{}; }catch(e){ return {}; } }
+  function save(k,o){ try{ localStorage.setItem(k,JSON.stringify(o)); }catch(e){} }
+  function rnd(a,b){ return a+Math.random()*(b-a); }
+  // 偏态随机：值偏向 a 端（时间短），越靠近 b（时间长）概率越低
+  function skewRnd(a,b,power){ return a+Math.pow(Math.random(),power||2)*(b-a); }
+  function rndInt(a,b){ return Math.floor(rnd(a,b+1)); }
+  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+  function choice(p){ return Math.random()<p; }
+  function norm(s){ return String(s||'').replace(/<[^>]*>/g,'').replace(/\s+/g,'').trim(); }
+  function hashCode(s){ var h=0; for(var i=0;i<s.length;i++){ h=((h<<5)-h+s.charCodeAt(i))|0; } return 'q'+Math.abs(h).toString(36)+'_'+s.length; }
+  function $(id){ return document.getElementById(id); }
+  function other(t){ return t==='boy'?'girl':'boy'; }
+
+  // ---------- 当前人机对战状态 ----------
+  var ai={
+    active:false,          // 是否处于人机对战
+    team:'girl',           // AI 控制的阵营
+    playerTeam:'boy',      // 玩家阵营
+    diff:'easy',           // easy / hard / nightmare
+    acc:1,                 // 本局 AI 总正确率（每局 roll）
+    plan:null,             // 本局固定答对计划：按题目下标存 true/false
+    planKey:'',            // 计划对应的本局题目序列 + 正确率
+    actual:[],             // 本局实际作答记录（true=答对，false=答错；超时未答不计入）
+    timers:[],             // 本题所有定时器，切题时清理
+    lastRoundWrong:false,  // AI 上一题是否做错（做T家大招用）
+    roundAnswered:false,
+    roundSkillsUsed:{},    // 本题各技能是否已尝试
+    buyDone:false,
+    emergencyTimer:null,   // v80 临近超时应急答题监控 interval
+    emergencyDone:false    // v80 本题应急逻辑是否已处理（避免重复触发）
+  };
+  window.__aiBattle=ai; // 供验证脚本读取
+
+  function clearRoundTimers(){ ai.timers.forEach(function(t){ clearTimeout(t); }); ai.timers=[]; stopEmergencyWatch(); }
+  function later(fn,ms){ var t=setTimeout(fn,ms); ai.timers.push(t); return t; }
+
+  // ---------- 难度参数表 ----------
+  // 答题时机：sec 为本题模式秒数；isListen 为听力/听力专版
+  var DIFF={
+    easy:{
+      name:'简单',
+      // 每局总正确率分布（权重；实际抽取时自动归一化到 100%）
+      accBands:[[0.60,0.10],[0.70,0.10],[0.80,0.20],[0.90,0.30],[1.00,0.20]],
+      // 40/30 秒模式：过半后才答题的概率
+      lateHalf40:0.50,
+      // 25 秒模式：15 秒之后才答题的概率
+      lateAfter15_25:0.30,
+      // 听力 / 20 秒及以下：答题秒数区间
+      shortRange:[5,10],
+      // 技能策略
+      skillStyle:'early',       // 大部分在每题开始 3~10 秒随机
+      skillEarlyRange:[3,10],
+      halfUnansweredChance:0.20,// 玩家过半未答时释放 5 技能的概率
+      skipBuy:true,             // 不购买道具
+      leftoverRounds:3,         // 只剩 3 题技能没放则用掉
+      lateRoundUse:true,
+      leadBuy:0,                // 领先买道具阈值（0=不买）
+      heroStrongChance:0,       // 选高胜率英雄概率
+      // v80 临近超时应急答题（覆盖固定计划）：剩 3~5 秒未答→立刻随机蒙一个；
+      // 剩 0~3 秒未答→60% 放弃 / 40% 随机蒙一个
+      emergency:{
+        mid:{ from:3, to:5, mode:'random', giveUp:0 },
+        low:{ from:0, to:3, mode:'random', giveUp:0.60 }
+      }
+    },
+    hard:{
+      name:'挑战',
+      accBands:[[0.60,0.05],[0.70,0.05],[0.80,0.25],[0.90,0.40],[1.00,0.25]],
+      lateHalf40:0.10,
+      lateAfter15_25:0.10,
+      shortRange:[3,10],
+      skillStyle:'halfAttack',  // 50% 玩家过半未答时放前2进攻+第4干扰或大招
+      halfUnansweredChance:0.50,
+      leftoverRounds:2,
+      lateRoundUse:true,
+      leadBuy:10,               // 领先 10 分开店买 2 件
+      buyCount:2,
+      heroStrongChance:0.20,
+      // v80 临近超时应急答题：3~5 秒未答→立刻作答(50% 正确)；
+      // 0~3 秒未答→10% 放弃 / 30% 回答正确（其余答错）
+      emergency:{
+        mid:{ from:3, to:5, mode:'accuracy', acc:0.50, giveUp:0 },
+        low:{ from:0, to:3, mode:'accuracy', acc:0.30, giveUp:0.10 }
+      }
+    },
+    nightmare:{
+      name:'噩梦',
+      accBands:[[0.80,0.25],[0.90,0.25],[1.00,0.50]],
+      lateHalf40:0.20,
+      lateAfter15_25:0.10,
+      shortRange:[5,8],
+      skillStyle:'smart',       // 读错题库：高错率题放攻击干扰；预知下题高错率提前放第4技能
+      halfUnansweredChance:0.50,
+      leftoverRounds:2,
+      lateRoundUse:true,
+      leadBuy:10,
+      buyCount:2,
+      buyPerRoundChance:0.20,   // 每题答完领先10+再买
+      heroStrongChance:0.50,
+      useWrongBank:true
+    }
+  };
+  function cfg(){ return DIFF[ai.diff]||DIFF.easy; }
+  // 按权重抽本局总正确率档位；权重自动归一化，避免概率表不合计 100% 时出现空档
+  function rollAccuracy(){
+    var bands=cfg().accBands, total=0, i;
+    for(i=0;i<bands.length;i++) total+=Math.max(0,Number(bands[i][1])||0);
+    if(total<=0) return 0.8;
+    var r=Math.random()*total;
+    for(i=0;i<bands.length;i++){
+      r-=Math.max(0,Number(bands[i][1])||0);
+      if(r<0) return Number(bands[i][0]);
+    }
+    return Number(bands[bands.length-1][0]);
+  }
+  // 固定本局答对题数计划：总题数 × 本局正确率，四舍五入；对错位置随机打散
+  function buildAnswerPlan(){
+    var ord=state.order&&state.order.length?state.order:[];
+    if(!ord.length) return;
+    var key=ord.join(',')+'|'+ai.acc;
+    if(ai.plan&&ai.planKey===key) return;
+    var total=ord.length;
+    var right=Math.max(0,Math.min(total,Math.round(total*ai.acc)));
+    var plan=[],i;
+    for(i=0;i<total;i++) plan.push(i<right);
+    for(i=plan.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=plan[i]; plan[i]=plan[j]; plan[j]=t; }
+    ai.plan=plan; ai.planKey=key; ai.actual=[];
+  }
+
+  // ---------- 判断听力模式 ----------
+  function isListeningMode(){
+    try{
+      var q=null;
+      if(state.specialRound&&state.specialQuestion) q=state.specialQuestion;
+      else { var idx=state.order&&state.order[state.idx]; if(idx!=null&&QUESTIONS[idx]) q=QUESTIONS[idx]; }
+      if(q&&q.audio) return true;
+      if(q&&q.src&&/听力|听音|listening/i.test(q.src)) return true;
+      if(q&&q.type&&/听力/.test(q.type)) return true;
+      if(state.topicName&&/听力/.test(state.topicName)) return true;
+      if(typeof TOPICS!=='undefined'&&state.topicId){
+        var tp=TOPICS[state.topicId];
+        if(tp&&/听力/.test((tp.name||'')+(tp.subject||''))) return true;
+      }
+    }catch(e){}
+    return false;
+  }
+  function modeSec(){ try{ var el=$('timeMode'),n=Number(el&&el.value); return (n===20||n===25||n===30||n===40)?n:30; }catch(e){ return 30; } }
+
+  // ---------- 计算本题答题延迟（秒） ----------
+  // “时间过半后才答题”= 答题时刻集中在过半之后的一小段窗口内，
+  // 不是拖到临近超时（否则技能一干扰就必然超时，且体验像卡住）。
+  function answerDelay(){
+    var c=cfg(), sec=modeSec();
+    // 听力模式 / 20 秒及以下：仅在开局区间内随机
+    if(isListeningMode()||sec<=20){ var rg=c.shortRange; return rnd(rg[0],rg[1]); }
+    // 25 秒模式：少数概率在 15 秒后的一小段窗口答题（偏态：越晚概率越低）
+    if(sec===25){
+      if(choice(c.lateAfter15_25)) return skewRnd(15.5,19.5,2);
+      return rnd(3,10);
+    }
+    // 40 / 30 秒模式：过半后才答题，落在 [过半+0.5, 过半+5] 秒窗口（偏态：越接近超时概率越低）
+    if(choice(c.lateHalf40)){ var half=sec/2; return skewRnd(half+0.5,half+5,2); }
+    return rnd(3,9);
+  }
+
+  // ---------- 错题库：某题干的高错率 ----------
+  function hotWrongRate(q){
+    if(!q) return 0;
+    try{
+      var db=load(WRONG_KEY), key=hashCode(norm(q.q)), r=db[key];
+      if(!r||!r.total) return 0;
+      return r.wrong/r.total;
+    }catch(e){ return 0; }
+  }
+  function nextQuestionHighWrong(){
+    try{
+      var ni=state.idx+1, ord=state.order;
+      if(!ord||ni>=ord.length) return false;
+      var q=QUESTIONS[ord[ni]];
+      return hotWrongRate(q)>=0.45;
+    }catch(e){ return false; }
+  }
+
+  // ---------- 英雄胜率：选更强英雄 ----------
+  function heroWinRate(id){
+    var total=0,w=0;
+    try{
+      // 人机英雄胜率优先
+      var db=load(AI_HERO_KEY);
+      Object.keys(db).forEach(function(mk){ var e=db[mk]&&db[mk][id]; if(e){ var n=(e.win||0)+(e.lose||0)+(e.draw||0); total+=n; w+=(e.win||0); } });
+      if(total>0) return w/total;
+      // 退回真人英雄胜率
+      var db2=load(HERO_KEY);
+      Object.keys(db2).forEach(function(mk){ var e=db2[mk]&&db2[mk][id]; if(e){ var n=(e.win||0)+(e.lose||0)+(e.draw||0); total+=n; w+=(e.win||0); } });
+    }catch(e){}
+    return total>0?w/total:0.5;
+  }
+  function strongestHero(){
+    var pool=(typeof HEROES!=='undefined'?HEROES:[]).filter(function(h){ return !h.hidden; });
+    if(!pool.length) return null;
+    var best=null,bw=-1;
+    pool.forEach(function(h){ var r=heroWinRate(h.id)+(Math.random()*0.02); if(r>bw){ bw=r; best=h; } });
+    return best;
+  }
+
+  // ---------- AI 选英雄（玩家先选，AI 随后才选） ----------
+  function aiChooseHero(){
+    if(!ai.active||typeof heroPick==='undefined'||!heroPick.active) return;
+    if(heroPick[ai.team]) return; // AI 已选
+    // ★ 玩家必须先选好英雄，AI 才选（人机模式玩家先选）
+    if(!heroPick[ai.playerTeam]) return;
+    var c=cfg(), chosen=null;
+    if(c.heroStrongChance>0 && choice(c.heroStrongChance)) chosen=strongestHero();
+    if(!chosen){
+      var pool=(typeof HEROES!=='undefined'?HEROES:[]).filter(function(h){ return !h.hidden; });
+      if(pool.length) chosen=pick(pool);
+    }
+    if(chosen && typeof pickHero==='function') pickHero(ai.team,chosen.id,false);
+  }
+
+  // ---------- 记分：人机榜 + 人机英雄胜率 ----------
+  function recordAIMatch(){
+    try{
+      var pScore=state[ai.playerTeam+'Score'], aScore=state[ai.team+'Score'];
+      var result = pScore>aScore?'win':(pScore<aScore?'lose':'draw');
+      var rec={ name:(ai.playerTeam==='boy'?state.boyName:state.girlName)||'玩家',
+        playerTeam:ai.playerTeam, aiTeam:ai.team, diff:ai.diff, diffName:cfg().name,
+        pScore:pScore, aScore:aScore, result:result,
+        topic:state.topicName||'', playerHero:(state.heroes&&state.heroes[ai.playerTeam]&&state.heroes[ai.playerTeam].id)||'',
+        aiHero:(state.heroes&&state.heroes[ai.team]&&state.heroes[ai.team].id)||'', ts:Date.now() };
+      var arr=load(AI_RANK_KEY); if(!Array.isArray(arr)) arr=[];
+      arr.unshift(rec); save(AI_RANK_KEY,arr.slice(0,100));
+      // 人机英雄胜率（按 难度_秒数 分模式）
+      var mk=ai.diff+'_'+modeSec()+'s';
+      var db=load(AI_HERO_KEY), m=db[mk]||(db[mk]={});
+      function upd(id,res){ if(!id) return; var e=m[id]||(m[id]={win:0,lose:0,draw:0}); e[res]++; }
+      var b=state.heroes&&state.heroes.boy&&state.heroes.boy.id;
+      var g=state.heroes&&state.heroes.girl&&state.heroes.girl.id;
+      upd(b, pScore>aScore?(ai.playerTeam==='boy'?'win':'lose'):pScore<aScore?(ai.playerTeam==='boy'?'lose':'win'):'draw');
+      upd(g, aScore>pScore?(ai.team==='girl'?'win':'lose'):aScore<pScore?(ai.team==='girl'?'lose':'win'):'draw');
+      db[mk]=m; save(AI_HERO_KEY,db);
+    }catch(e){}
+  }
+
+  // ---------- 答题：按本局固定计划答对/答错 ----------
+  function aiAnswer(){
+    if(!ai.active||state.revealed||state.gameOver||!state.started) return;
+    var s=state[ai.team];
+    if(!s||s.locked||ai.roundAnswered) return;
+    ai.roundAnswered=true;
+    buildAnswerPlan(); // 首次答题时按本局总题数生成计划
+    var correct=s.correctIdx;
+    var idx=correct;
+    // 本题计划答错才选错误项；被技能超时则会错过本题，真实正确率自然下降
+    var willCorrect=ai.plan&&typeof ai.plan[state.idx]==='boolean'?ai.plan[state.idx]:choice(ai.acc);
+    if(!willCorrect){
+      // 选一个错误且未被排除的选项
+      var cand=[];
+      for(var i=0;i<s.opts.length;i++){ if(i!==correct&&!s.eliminated.includes(i)) cand.push(i); }
+      if(cand.length) idx=pick(cand);
+    }
+    ai.actual.push(idx===correct);
+    try{ selectOpt(ai.team,idx); }catch(e){}
+  }
+
+  // ---------- v80 临近超时应急答题 ----------
+  // 触发条件：本题尚未作答，且 AI 剩余时间落入应急窗口。此时覆盖「每局固定答对计划」，
+  // 按难度配置的临场概率作答：random=在可选答案里均匀蒙一个；accuracy=以 acc 概率选正确答案。
+  // rule.giveUp>0 时先掷骰，命中则放弃作答（交由系统超时判错）。
+  function aiEmergencyAnswer(rule){
+    if(!ai.active||state.revealed||state.gameOver||!state.started) return;
+    var s=state[ai.team];
+    if(!s||s.locked||ai.roundAnswered) return;
+    ai.emergencyDone=true;
+    // 放弃：不作答、不计入 actual（与「超时未答不计入」一致）
+    if(rule.giveUp>0&&choice(rule.giveUp)) return;
+    ai.roundAnswered=true;
+    buildAnswerPlan();
+    var correct=s.correctIdx, idx=correct, ok=true, i, cand=[];
+    if(rule.mode==='random'){
+      for(i=0;i<s.opts.length;i++){ if(!s.eliminated.includes(i)) cand.push(i); }
+      idx=cand.length?pick(cand):rndInt(0,s.opts.length-1);
+      ok=(idx===correct);
+    }else{ // accuracy
+      ok=choice(rule.acc!=null?rule.acc:0.5);
+      if(ok){ idx=correct; }
+      else{
+        for(i=0;i<s.opts.length;i++){ if(i!==correct&&!s.eliminated.includes(i)) cand.push(i); }
+        idx=cand.length?pick(cand):rndInt(0,s.opts.length-1);
+      }
+    }
+    ai.actual.push(ok);
+    try{ selectOpt(ai.team,idx); }catch(e){}
+  }
+  function stopEmergencyWatch(){ if(ai.emergencyTimer){ clearInterval(ai.emergencyTimer); ai.emergencyTimer=null; } }
+  function startEmergencyWatch(){
+    stopEmergencyWatch();
+    var c=cfg(); if(!c.emergency||!ai.active) return;
+    ai.emergencyDone=false;
+    ai.emergencyTimer=setInterval(function(){
+      if(!ai.active||ai.roundAnswered||ai.emergencyDone||state.revealed||state.gameOver||!state.started){ stopEmergencyWatch(); return; }
+      var s=state[ai.team]; if(!s||s.locked) return;
+      var left=Number(s.timeLeft);
+      if(!isFinite(left)||left<=0) return;
+      var mid=c.emergency.mid, low=c.emergency.low;
+      // 剩余时间自上而下跨越：先到高档 (3,5]，再到低档 (0,3]；3 秒归低档，边界不重叠
+      if(mid&&left>mid.from&&left<=mid.to){ aiEmergencyAnswer(mid); stopEmergencyWatch(); return; }
+      if(low&&left>low.from&&left<=low.to){ aiEmergencyAnswer(low); stopEmergencyWatch(); return; }
+    },100);
+  }
+
+  // ---------- 技能：使用某个普通道具 ----------
+  function useProp(prop){
+    if(!ai.active||state.revealed||state.gameOver||!state.started) return false;
+    var s=state[ai.team]; if(!s) return false;
+    try{ if(typeof itemUsable==='function'&&!itemUsable(ai.team,prop)) return false; }catch(e){}
+    try{ useItem(ai.team,prop,null); return true; }catch(e){ return false; }
+  }
+  // ---------- 大招：带特殊规则 ----------
+  function useUlt(){
+    if(!ai.active||state.revealed||state.gameOver||!state.started) return false;
+    var hid=typeof heroIdOf==='function'?heroIdOf(ai.team):null;
+    // 做T家：只在自己上一题做错时开
+    if(hid==='writer'&&!ai.lastRoundWrong) return false;
+    // 金钱豹：只在自己比玩家时间少 5 秒以上时开
+    if(hid==='leopard'){
+      var mine=state[ai.team].timeLeft, foe=state[ai.playerTeam].timeLeft;
+      if(!(foe-mine>5)) return false;
+    }
+    try{ useUltimate(ai.team); return true; }catch(e){ return false; }
+  }
+
+  // ---------- 商店购买 ----------
+  function aiBuy(count){
+    if(!ai.active||cfg().skipBuy) return;
+    try{
+      if(state.shops[ai.team].open){ closeShop(ai.team,false); }
+      openShop(ai.team);
+      later(function(){
+        var bought=0;
+        var ids=['double','cut','extra'];
+        for(var i=0;i<count&&i<ids.length;i++){
+          try{ buyShopItem(ids[i],ai.team); bought++; }catch(e){}
+        }
+        // 噩梦：若上架大招道具，把一次购买额度换成大招
+        if(ai.diff==='nightmare'&&state.shops[ai.team].ultOffer){
+          try{ buyShopItem('ultcharge',ai.team); }catch(e){}
+        }
+        later(function(){ try{ closeShop(ai.team,false); }catch(e){} },300);
+      },200);
+    }catch(e){}
+  }
+
+  // ---------- 技能调度 ----------
+  function scheduleSkills(){
+    if(!ai.active) return;
+    var c=cfg(), sec=modeSec();
+    var props=['cut','double','erase','extra']; // 5 技能中的 4 个普通技能（+大招）
+    var roundsLeft=(state.order?state.order.length:0)-state.idx;
+
+    if(c.skillStyle==='early'){
+      // 简单：每题 3~10 秒随机使用一个技能
+      var at=c.skillEarlyRange?rnd(c.skillEarlyRange[0],c.skillEarlyRange[1]):rnd(3,10);
+      later(function(){ if(!state.revealed&&!state[ai.team].locked) useProp(pick(props)); },at*1000);
+    } else if(c.skillStyle==='halfAttack'){
+      // 挑战：玩家过半未答时 50% 放技能
+      var half=sec/2*1000;
+      later(function(){
+        if(!ai.active||state.revealed||state[ai.playerTeam].locked) return;
+        if(!choice(c.halfUnansweredChance)) return;
+        var moves=[function(){useProp('cut');},function(){useProp('double');},function(){useProp('extra');},function(){useUlt();}];
+        moves=shuffle(moves);
+        var n=rndInt(1,3);
+        for(var i=0;i<n;i++) (function(fn){ later(fn,i*250); })(moves[i]);
+      },half);
+    } else if(c.skillStyle==='smart'){
+      // 噩梦：高错率题放攻击干扰；预知下题高错率提前放第4技能（extra）
+      var q=curQuestion();
+      if(hotWrongRate(q)>=0.45){
+        later(function(){ useProp(pick(['cut','double'])); },rnd(2,5)*1000);
+        later(function(){ useUlt(); },rnd(4,7)*1000);
+      }
+      if(nextQuestionHighWrong()){
+        // 上一题提前放第4个干扰选项技能：放在本题结束前（揭晓前）
+        later(function(){ if(!state.revealed) useProp('extra'); },Math.max(1000,(sec-2)*1000));
+      }
+      // 玩家过半未答 50% 攻击
+      var half=sec/2*1000;
+      later(function(){
+        if(!ai.active||state.revealed||state[ai.playerTeam].locked) return;
+        if(!choice(c.halfUnansweredChance)) return;
+        useProp(pick(['cut','double','extra']));
+      },half);
+    }
+
+    // 简单模式：5 技能在玩家过半未答时 20% 概率释放（额外机制）
+    if(ai.diff==='easy'&&c.halfUnansweredChance>0){
+      var half2=sec/2*1000;
+      later(function(){
+        if(!ai.active||state.revealed||state[ai.playerTeam].locked) return;
+        if(!choice(c.halfUnansweredChance)) return;
+        // 5 技能随机挑 1~2 个
+        var all=[function(){useProp('cut');},function(){useProp('double');},function(){useProp('erase');},function(){useProp('extra');},function(){useUlt();}];
+        all=shuffle(all); var n=rndInt(1,2);
+        for(var i=0;i<n;i++) (function(fn){ later(fn,i*300); })(all[i]);
+      },half2+300);
+    }
+
+    // 剩 N 题技能没放：下几题随机时间用掉
+    if(c.lateRoundUse&&roundsLeft<=c.leftoverRounds){
+      later(function(){
+        if(!ai.active||state.revealed) return;
+        useProp(pick(props));
+      },rnd(2,sec-2)*1000);
+    }
+  }
+
+  function curQuestion(){
+    try{ if(state.specialRound&&state.specialQuestion) return state.specialQuestion; }catch(e){}
+    try{ var i=state.order&&state.order[state.idx]; if(i!=null&&QUESTIONS[i]) return QUESTIONS[i]; }catch(e){}
+    return null;
+  }
+
+  // ---------- 每题开始：加载后调度 ----------
+  function onQuestionLoaded(){
+    if(!ai.active) return;
+    clearRoundTimers();
+    ai.roundAnswered=false; ai.roundSkillsUsed={};
+    ai.buyDone=false;
+    buildAnswerPlan(); // 开局即锁定本局答对题数与位置
+    // 答题（正常按延迟作答）
+    var delay=answerDelay();
+    later(function(){ aiAnswer(); },delay*1000);
+    // v80 临近超时应急监控：正常作答未覆盖到的极端拖延由它兜底
+    startEmergencyWatch();
+    // 技能
+    scheduleSkills();
+    // 挑战/噩梦：领先 10 分开店买道具
+    var c=cfg();
+    if(c.leadBuy>0){
+      var mine=state[ai.team+'Score'], foe=state[ai.playerTeam+'Score'];
+      if(mine-foe>=c.leadBuy && !ai.buyDone){
+        ai.buyDone=true;
+        later(function(){ aiBuy(c.buyCount||2); },rnd(1,2.5)*1000);
+      }
+    }
+  }
+
+  // ---------- 每题结束：更新上一题对错、噩梦追加购买 ----------
+  function onRoundReveal(){
+    if(!ai.active) return;
+    var s=state[ai.team];
+    ai.lastRoundWrong=!(s&&s._ok);
+    var c=cfg();
+    if(c.buyPerRoundChance>0){
+      var mine=state[ai.team+'Score'], foe=state[ai.playerTeam+'Score'];
+      if(mine-foe>=c.leadBuy && choice(c.buyPerRoundChance)){
+        later(function(){ aiBuy(c.buyCount||2); },600);
+      }
+    }
+  }
+
+  // ============================================================
+  // 包装原函数
+  // ============================================================
+  var _origLoad=typeof loadQuestion==='function'?loadQuestion:null;
+  if(_origLoad){
+    window.loadQuestion=function(){ _origLoad.apply(this,arguments); onQuestionLoaded(); };
+  }
+  var _origReveal=typeof reveal==='function'?reveal:null;
+  if(_origReveal){
+    window.reveal=function(){ _origReveal.apply(this,arguments); onRoundReveal(); };
+  }
+  // 隐藏 AI 方判语（玩家未答完前）
+  var _origShowVerdict=typeof showSideVerdict==='function'?showSideVerdict:null;
+  if(_origShowVerdict){
+    window.showSideVerdict=function(t,ok,delta){
+      if(ai.active&&t===ai.team&&!state.revealed){
+        var v=$(t+'Verdict');
+        if(v){ v.className='bo-verdict'; v.textContent='🤖 电脑已作答 · 等待你选择…'; v.parentElement.classList.add('judged'); }
+        return; // 不调用原函数，避免 sideResultFx 暴露对错
+      }
+      return _origShowVerdict.apply(this,arguments);
+    };
+  }
+  // 结束对局：写人机榜（真人榜由 testMode 阻止）
+  var _origEnd=typeof endGame==='function'?endGame:null;
+  if(_origEnd){
+    window.endGame=function(){
+      var wasActive=ai.active;
+      var r=_origEnd.apply(this,arguments);
+      if(wasActive){ try{ recordAIMatch(); }catch(e){} }
+      return r;
+    };
+  }
+  // 英雄选择页：AI 自动选英雄（玩家先选）
+  function heroPickDaemon(){
+    if(ai.active&&typeof heroPick!=='undefined'&&heroPick.active&&!heroPick[ai.team]) aiChooseHero();
+  }
+  setInterval(heroPickDaemon,400);
+
+  // ============================================================
+  // 锁定 AI 方交互：玩家不能操作电脑阵营的作答区/技能/商店（鼠标+触屏）
+  // ============================================================
+  function lockAISide(){
+    if(!ai.active||typeof state==='undefined'||!state.started) return;
+    var side=document.querySelector('#arena .side.'+ai.team);
+    if(!side) return;
+    if(!side.classList.contains('ai-locked')){
+      side.classList.add('ai-locked');
+      // 顶部贴一个"电脑控制"提示条（不阻挡，pointer-events:none）
+      if(!side.querySelector('.ai-control-tag')){
+        var tag=document.createElement('div'); tag.className='ai-control-tag';
+        tag.textContent='🤖 电脑控制中 · 不可操作';
+        side.appendChild(tag);
+      }
+    }
+  }
+  function unlockAllSides(){
+    document.querySelectorAll('#arena .side.ai-locked').forEach(function(s){
+      s.classList.remove('ai-locked');
+      var t=s.querySelector('.ai-control-tag'); if(t) t.remove();
+    });
+  }
+  setInterval(lockAISide,300);
+  // 对战结束离开时清理锁定
+  setInterval(function(){ if(!ai.active||(state&&state.gameOver)) unlockAllSides(); },500);
+  // 事件捕获双保险：直接拦截落在 AI 方区域的指针/触摸事件（覆盖动态元素）
+  document.addEventListener('pointerdown',function(e){
+    if(!ai.active||!state||!state.started||state.revealed) return;
+    var side=e.target&&e.target.closest?e.target.closest('#arena .side.'+ai.team):null;
+    if(side){ e.preventDefault(); e.stopPropagation(); }
+  },true);
+  document.addEventListener('touchstart',function(e){
+    if(!ai.active||!state||!state.started||state.revealed) return;
+    var side=e.target&&e.target.closest?e.target.closest('#arena .side.'+ai.team):null;
+    if(side){ e.preventDefault(); e.stopPropagation(); }
+  },true);
+
+  // ============================================================
+  // UI：首页紫按钮 + 难度/阵营弹窗
+  // ============================================================
+  function ensureButton(){
+    var actions=document.querySelector('#startScreen .start-actions');
+    if(!actions) return;
+    if($('btnAIMode')) return;
+    var b=document.createElement('button');
+    b.className='btn'; b.type='button'; b.id='btnAIMode';
+    b.textContent='🤖 人机对战（BETA）';
+    b.setAttribute('style','border-color:rgba(186,104,255,.75);color:#e3b3ff;background:linear-gradient(180deg,#5b2a8c,#34135c)!important;box-shadow:0 0 12px rgba(186,104,255,.45)!important');
+    b.onclick=function(e){ e.stopPropagation(); openAIDialog(); };
+    actions.appendChild(b);
+  }
+  setInterval(ensureButton,1000); setTimeout(ensureButton,400);
+
+  function openAIDialog(){
+    var dlg=$('aiModeDialog');
+    if(!dlg){
+      dlg=document.createElement('div'); dlg.id='aiModeDialog'; dlg.className='setting-panel';
+      dlg.innerHTML='<div class="setting-box" style="width:min(640px,96vw)">'
+        +'<button class="setting-close" id="aiDlgClose">✕ 关闭</button>'
+        +'<h3>🤖 人机对战（BETA）</h3>'
+        +'<div id="aiDlgBody"></div></div>';
+      document.body.appendChild(dlg);
+      $('aiDlgClose').onclick=function(){ dlg.classList.remove('show'); };
+      dlg.onclick=function(e){ if(e.target===dlg) dlg.classList.remove('show'); };
+    }
+    renderAIDialog();
+    dlg.classList.add('show');
+  }
+  function renderAIDialog(){
+    var body=$('aiDlgBody'); if(!body) return;
+    var diffs=[['easy','🌱 简单模式','电脑答题较慢、技能随缘、不买道具，适合练手'],
+               ['hard','⚔️ 挑战模式','电脑会用技能进攻、领先会买道具，20% 选强英雄'],
+               ['nightmare','🔥 噩梦模式','电脑读错题库、预知难题、优先强英雄、疯狂买道具']];
+    var h='<div class="detail-meta" style="line-height:1.8;margin-bottom:12px">'
+      +'① 选择你执教的阵营　② 选择电脑难度　③ 进入选题库开始对战<br>'
+      +'<span style="color:#ffd54f">人机对战成绩单独记录，不影响真人排行榜与错题榜。</span>选手筹码：玩家技能对电脑同样有效。<br>'
+      +'<span style="opacity:.75">电脑开局按难度抽定「本局总正确率」，整局答对题数固定；被技能干扰超时会变成错题。</span></div>';
+    h+='<div style="margin-bottom:10px"><b>🎨 选择阵营</b><div style="display:flex;gap:10px;margin-top:8px">'
+      +'<button class="btn small ai-side-opt" data-side="boy" style="flex:1;border-color:rgba(77,184,255,.7);color:#9fd8ff">💙 我执蓝方（电脑=红方）</button>'
+      +'<button class="btn small ai-side-opt" data-side="girl" style="flex:1;border-color:rgba(255,106,149,.7);color:#ffb3cd">❤️ 我执红方（电脑=蓝方）</button>'
+      +'</div></div>';
+    h+='<div style="margin-bottom:12px"><b>🎯 选择难度</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">';
+    diffs.forEach(function(d){ h+='<button class="btn small ai-diff-opt" data-diff="'+d[0]+'" style="width:100%;text-align:left;padding:10px 14px">'+d[1]+'<div style="font-size:12px;opacity:.8;margin-top:3px">'+d[2]+'</div></button>'; });
+    h+='</div></div>';
+    h+='<div id="aiStartWrap" style="text-align:center;margin-top:14px;color:#ffb0b0;font-size:13px">请先选择阵营与难度</div>';
+    body.innerHTML=h;
+
+    var sel={side:null,diff:null};
+    function upd(){
+      var w=$('aiStartWrap'); if(!w) return;
+      if(sel.side&&sel.diff){
+        w.innerHTML='<button class="btn" id="aiStartBtn" style="border-color:rgba(186,104,255,.8);color:#e3b3ff">⚔️ 开始人机对战</button>';
+        $('aiStartBtn').onclick=function(){ startAI(sel.side,sel.diff); };
+      } else w.textContent='请先选择阵营与难度';
+    }
+    Array.prototype.forEach.call(body.querySelectorAll('.ai-side-opt'),function(b){
+      b.onclick=function(){
+        sel.side=b.dataset.side;
+        Array.prototype.forEach.call(body.querySelectorAll('.ai-side-opt'),function(x){ x.style.outline=x===b?'3px solid #fff':'none'; });
+        upd();
+      };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('.ai-diff-opt'),function(b){
+      b.onclick=function(){
+        sel.diff=b.dataset.diff;
+        Array.prototype.forEach.call(body.querySelectorAll('.ai-diff-opt'),function(x){ x.style.outline=x===b?'3px solid #fff':'none'; });
+        upd();
+      };
+    });
+  }
+  function startAI(playerSide,diff){
+    ai.active=true; ai.playerTeam=playerSide; ai.team=other(playerSide); ai.diff=diff;
+    ai.lastRoundWrong=false; ai.acc=rollAccuracy();
+    ai.plan=null; ai.planKey=''; ai.actual=[];
+    var dlg=$('aiModeDialog'); if(dlg) dlg.classList.remove('show');
+    // 名字：人机模式自动填占位名，避免真人姓名限赛
+    try{
+      var boyIn=$('boyNameInput'), girlIn=$('girlNameInput');
+      if(boyIn) boyIn.value=(playerSide==='boy'?'你（玩家）':'电脑·'+cfg().name);
+      if(girlIn) girlIn.value=(playerSide==='girl'?'你（玩家）':'电脑·'+cfg().name);
+    }catch(e){}
+    // 走测试模式语义（不计真人榜/参赛），选题流程照常
+    try{ if(typeof startBattle==='function') startBattle('test'); }catch(e){}
+    try{ showItemToast('🤖 人机对战 · '+cfg().name+' · 你执'+(playerSide==='boy'?'蓝方':'红方'),playerSide); }catch(e){}
+  }
+
+  // ============================================================
+  // 人机排行榜：并入总排行榜，作为「人机对战」分类（tab）
+  // ============================================================
+  function renderAIRankHTML(){
+    var arr=load(AI_RANK_KEY); if(!Array.isArray(arr)) arr=[];
+    var h='';
+    if(!arr.length){
+      h='<div class="rank-empty">还没有人机对战记录 🤖<br>去首页点「人机对战」挑战电脑吧！</div>';
+      return h;
+    }
+    h+='<table class="rank-table"><thead><tr>'
+      +'<th>排名</th><th>玩家 / 阵营</th><th>难度</th><th>结果</th><th>比分(玩家:电脑)</th><th>题库</th><th>时间</th>'
+      +'</tr></thead><tbody>';
+    var medals=['<span style="color:#ffd54f;font-weight:900;">Ⅰ</span>','<span style="color:#d7d7d7;font-weight:900;">Ⅱ</span>','<span style="color:#c8855a;font-weight:900;">Ⅲ</span>'];
+    // 玩家胜场优先排序
+    var sorted=arr.slice().sort(function(a,b){
+      var wa=a.result==='win'?2:(a.result==='draw'?1:0), wb=b.result==='win'?2:(b.result==='draw'?1:0);
+      return (b.pScore-b.aScore)-(a.pScore-a.aScore) || wb-wa || b.ts-a.ts;
+    });
+    sorted.slice(0,50).forEach(function(r,i){
+      var res=r.result==='win'?'<span style="color:#69f0ae;font-weight:800">✅ 玩家胜</span>'
+             :r.result==='lose'?'<span style="color:#ff8a80;font-weight:800">❌ 电脑胜</span>'
+             :'<span style="color:var(--gold);font-weight:800">🤝 平局</span>';
+      var diffColor=(r.diff==='nightmare'?'#ff6b6b':r.diff==='hard'?'#ffd54f':'#69f0ae');
+      var d=new Date(r.ts);
+      var date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      h+='<tr>'
+        +'<td class="rank-medal">'+(medals[i]||(i+1))+'</td>'
+        +'<td style="font-weight:800">'+escHtml(r.name||'玩家')+'<div class="rank-mini">你执'+(r.playerTeam==='boy'?'💙蓝方':'❤️红方')+'</div></td>'
+        +'<td style="color:'+diffColor+';font-weight:800">'+(r.diffName||'')+'</td>'
+        +'<td>'+res+'</td>'
+        +'<td style="font-weight:800">'+r.pScore+' : '+r.aScore+'</td>'
+        +'<td class="rank-mini">'+escHtml(r.topic||'')+'</td>'
+        +'<td class="rank-mini">'+date+'</td>'
+        +'</tr>';
+    });
+    h+='</tbody></table>';
+    return h;
+  }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+  function ensureAITab(){
+    var tabs=document.querySelector('.rank-tabs');
+    if(!tabs||$('rankTabAI')) return;
+    var t=document.createElement('div'); t.className='rank-tab'; t.id='rankTabAI'; t.dataset.tab='ai';
+    t.textContent='🤖 人机对战';
+    // 动态追加的 tab 不在原 forEach 绑定内，单独绑定点击
+    t.onclick=function(){ state.rankTab='ai'; renderRank(); };
+    tabs.appendChild(t);
+  }
+  setInterval(ensureAITab,1000); setTimeout(ensureAITab,400);
+
+  // 包装 renderRank：ai 分类时渲染人机榜，并同步 tab 高亮
+  var _origRenderRank=typeof renderRank==='function'?renderRank:null;
+  if(_origRenderRank){
+    window.renderRank=function(){
+      if(typeof state!=='undefined'&&state.rankTab==='ai'){
+        // 高亮同步（原函数只按 data-tab 切换，这里补 ai）
+        document.querySelectorAll('.rank-tab').forEach(function(x){ x.classList.toggle('active',x.dataset.tab==='ai'); });
+        var box=$('rankContent'); if(box) box.innerHTML=renderAIRankHTML();
+        return;
+      }
+      return _origRenderRank.apply(this,arguments);
+    };
+    // 进入排行榜时确保 ai tab 已注入
+    var _origOpenRank=typeof openRank==='function'?openRank:null;
+    if(_origOpenRank){
+      window.openRank=function(){ ensureAITab(); return _origOpenRank.apply(this,arguments); };
+    }
+  }
+
+  // 供验证脚本调用
+  window.__aiAPI={
+    startAI:startAI, answerDelay:answerDelay, rollAccuracy:rollAccuracy,
+    buildAnswerPlan:buildAnswerPlan, aiAnswer:aiAnswer,
+    aiEmergencyAnswer:aiEmergencyAnswer, startEmergencyWatch:startEmergencyWatch, stopEmergencyWatch:stopEmergencyWatch,
+    cfg:cfg,
+    openAIDialog:openAIDialog,
+    getRank:function(){ return load(AI_RANK_KEY); },
+    getHeroStats:function(){ return load(AI_HERO_KEY); },
+    setAcc:function(v){ ai.acc=v; },
+    renderAIRankHTML:renderAIRankHTML
+  };
 })();
 
 </script>
