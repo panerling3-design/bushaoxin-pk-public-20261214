@@ -2739,6 +2739,8 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 
 
 
+
+
 /* ===== v77 star visibility START ===== */
 @keyframes fxBlink{0%,58%{opacity:.92}59%,76%{opacity:0}77%,100%{opacity:.92}}
 /* ===== v77 star visibility END ===== */
@@ -18689,6 +18691,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 
 
+
+
+
 <script>/* v76-online-room */
 /* ============================================================
    v76 在线双人对战（房间码 + 轮询版）
@@ -18834,7 +18839,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       +'<div class="on-card"><b>① 创建房间（蓝方）</b>'
       +'<input id="onHostName" class="on-input" maxlength="20" placeholder="你的名字">'
       +'<select id="onTopic" class="on-input">'+opts+'</select>'
-      +'<label class="on-skills"><input type="checkbox" id="onSkills" checked> 启用技能/道具同步模式</label>'
+      +'<label class="on-skills">游戏模式（房主决定）：<select id="onSkills" class="on-input"><option value="1">✅ 允许使用技能/道具</option><option value="0">⛔ 禁止使用技能/道具</option></select></label>'
       +'<button class="btn" id="onCreate">创建房间</button>'
       +'<div id="onCode" class="on-code"></div>'
       +'<button class="btn" id="onStartBattle" type="button" style="display:none">进入英雄选择（好友加入后可用）</button></div>'
@@ -18861,6 +18866,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('onTabJoin').onclick=function(){ setTab('join'); };
     setTab('create');
     Array.prototype.forEach.call(d.querySelectorAll('input[name="onPeer"]'),function(r){ r.onchange=updatePlan; });
+    $('onSkills').onchange=function(){
+      if(online.active&&online.side==='boy'&&!online.battleStarted&&!online.heroPhase){
+        online.meta.skills=String(this.value)!=='0'; online.skills=online.meta.skills;
+        writeMeta(); updatePlan();
+      }
+    };
     updatePlan(); return d;
   }
   function openDialog(){ ensureDialog(); $('onlineDialog').classList.add('show'); }
@@ -18872,11 +18883,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function quickOpen(){
     unlockOnlineMedia(); ensureOnlineMobileMode();
-    if(online.active&&online.code){
-      if(online.heroPhase||online.battleStarted){ hideBadge(); toast(online.heroPhase?'正在选择英雄，房间码已隐藏':'对战进行中，房间码已隐藏'); return; }
-      ensureDialog(); $('onlineDialog').classList.add('show');
-      showBadge(); updatePlan(); toast('当前房间码：'+online.code); return;
+    if(online.active&&online.code&&(online.heroPhase||online.battleStarted)){
+      hideBadge(); toast(online.heroPhase?'正在选择英雄，不能新建房间':'对战进行中，不能新建房间'); return;
     }
+    // 有残留的等待房间也先退出，保证每次点「联网对战」都从选题开始
+    if(online.active||online.code) leaveOnline();
     startTopicPick();
   }
   // 用户退出选题页时取消「联网建房选题」状态，避免之后误拦截普通选题
@@ -18970,10 +18981,27 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     applyConfigToUI();
     try{ if(online.meta.topic&&typeof applyTopic==='function') applyTopic(online.meta.topic,true); }catch(e){}
   }
+  function ensureHeroSkills(){
+    var foot=document.querySelector('#heroScreen .flow-foot'); if(!foot||$('onHeroSkills')) return;
+    var wrap=document.createElement('label');
+    wrap.className='time-mode-wrap'; wrap.title='联网对战：仅房主可决定是否允许技能/道具';
+    wrap.innerHTML='🛡 游戏模式 <select class="time-mode-select" id="onHeroSkills">'
+      +'<option value="1">✅ 允许技能/道具</option><option value="0">⛔ 禁止技能/道具</option></select>';
+    foot.insertBefore(wrap, $('heroStartBtn')||null);
+    $('onHeroSkills').onchange=function(){
+      if(!(online.active&&online.side==='boy'&&online.heroPhase)) return;
+      online.meta.skills=String(this.value)!=='0'; online.skills=online.meta.skills;
+      var dsk=$('onSkills'); if(dsk) dsk.value=this.value;
+      writeMeta(); updatePlan();
+      toast('游戏模式已设为：'+(online.skills?'允许技能/道具':'禁止技能/道具'));
+    };
+  }
+  setInterval(ensureHeroSkills,600); setTimeout(ensureHeroSkills,500);
   function applyConfigToUI(){
-    var rc=$('roundCount'), tm=$('timeMode');
+    var rc=$('roundCount'), tm=$('timeMode'), hs=$('onHeroSkills');
     if(rc) rc.value=online.meta.round===10?'10':'20';
     if(tm) tm.value=String(online.meta.time||30);
+    if(hs) hs.value=online.meta.skills===false?'0':'1';
     updatePlan();
   }
   async function readMeta(){
@@ -19005,7 +19033,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       tid=tid||($('onTopic')&&$('onTopic').value)||state.topicId||'';
       if(!tid) throw new Error('请先选择题库');
       var name=$('onHostName').value.trim()||stripTags(defName());
-      var sk=$('onSkills'), skills=!sk||!!sk.checked;
+      var sk=$('onSkills'), skills=!sk||String(sk.value)!=='0';
       var round=Number($('roundCount')&&$('roundCount').value)||20;
       var time=Number($('timeMode')&&$('timeMode').value)||30;
       online.meta={topic:tid,round:round,time:time,skills:skills,hiddenId:chooseHidden()};
@@ -19104,12 +19132,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function applyHeroLock(){
     if(!online.active||!online.heroPhase){
       ['boy','girl'].forEach(function(t){ heroLockTargets(t).forEach(function(el){ setLocked(el,false); }); });
-      setLocked($('roundCount'),false); setLocked($('timeMode'),false);
+      setLocked($('roundCount'),false); setLocked($('timeMode'),false); setLocked($('onHeroSkills'),false);
       return;
     }
     var foe=online.side==='boy'?'girl':'boy';
     ['boy','girl'].forEach(function(t){ heroLockTargets(t).forEach(function(el){ setLocked(el,t===foe); }); });
     setLocked($('roundCount'),online.side!=='boy'); setLocked($('timeMode'),online.side!=='boy');
+    setLocked($('onHeroSkills'),online.side!=='boy');
   }
   setInterval(applyHeroLock,400); setTimeout(applyHeroLock,400);
 
@@ -19369,7 +19398,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       return origFinishHero.apply(this,arguments);
     };
   }
-  ['roundCount','timeMode'].forEach(function(id){
+  ['roundCount','timeMode','onHeroSkills'].forEach(function(id){
     var el=$(id); if(!el) return;
     el.addEventListener('change',function(){
       if(!(online.active&&online.side==='boy'&&online.heroPhase)) return;
