@@ -2764,6 +2764,29 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 /* ===== v77 star visibility START ===== */
 @keyframes fxBlink{0%,58%{opacity:.92}59%,76%{opacity:0}77%,100%{opacity:.92}}
 /* ===== v77 star visibility END ===== */
+
+
+
+/* ===== v83 game mode START ===== */
+#gameModeDialog .setting-box{background:linear-gradient(160deg,rgba(58,44,12,.98),rgba(20,15,4,.99));border-color:rgba(255,213,79,.55)}
+#gameModeDialog h3{margin:6px 0 16px}
+.gm-body{display:flex;flex-direction:column;gap:14px;padding:4px 2px 8px}
+#startScreen .start-actions #btnGameMode,
+#gameModeBody .gm-item{
+  position:relative;overflow:hidden;color:#fff6da;
+  background:linear-gradient(180deg,#6a5220 0%,#3a2c10 45%,#1c1407 100%);
+  border:1px solid #c9a63f;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 3px rgba(0,0,0,.55),0 4px 0 #0c0803,0 7px 14px rgba(0,0,0,.65);
+  text-shadow:0 1px 1px rgba(0,0,0,.95),0 0 9px #ffb300;
+  animation:fvBtnGlow 3.2s ease-in-out infinite;transition:transform .12s;
+  padding:14px 20px;font-size:17px;width:100%;text-align:center;border-radius:6px;cursor:pointer;
+}
+#gameModeBody .gm-item::after{content:"";position:absolute;top:0;left:-60%;width:35%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);transform:skewX(-20deg);animation:fvShine 3.4s ease-in-out infinite;pointer-events:none}
+#gameModeBody .gm-item:hover{transform:translateY(-2px)}
+#gameModeBody .gm-item:active{transform:translateY(3px);box-shadow:inset 0 2px 5px rgba(0,0,0,.75),0 1px 0 #0c0803}
+/* 保留四个按钮各自的主题色（内联 style 已被保留，这里仅确保可读） */
+#gameModeBody .gm-item{opacity:1}
+/* ===== v83 game mode END ===== */
 </style>
 <!-- PK-V74-MONKEY-ULT: 8424.mp3 md5=20cfd95533f8ae2e54312c86e03adbbd -->
 </head>
@@ -19822,6 +19845,72 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   };
   window.__ttsRobust=true;
   window.__ttsRobustVer='v79';
+})();
+
+</script>
+
+<script>/* v83-game-mode */
+/* ============================================================
+   v83 游戏模式收纳：主页新增「🎮 游戏模式」按钮，点击弹出面板，
+   把 正式PK / 测试模式 / 双人键鼠对战 / 手机横屏对战 四个原按钮
+   直接移动进面板（保留原有 onclick 绑定与 id），主页不再单独显示。
+   ============================================================ */
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  var IDS=['btnStart','btnTest','btnPc2pStart','btnMobileStart'];
+
+  function buildPanel(){
+    var dlg=$('gameModeDialog');
+    if(!dlg){
+      dlg=document.createElement('div');
+      dlg.id='gameModeDialog'; dlg.className='setting-panel';
+      dlg.innerHTML='<div class="setting-box" style="width:min(560px,94vw)">'
+        +'<button class="setting-close" id="gmClose">✕ 关闭</button>'
+        +'<h3 style="color:#ffe9a8;text-shadow:0 0 14px rgba(255,213,79,.5)">🎮 游戏模式</h3>'
+        +'<div id="gameModeBody" class="gm-body"></div></div>';
+      document.body.appendChild(dlg);
+      $('gmClose').onclick=function(){ dlg.classList.remove('show'); };
+      dlg.onclick=function(e){ if(e.target===dlg) dlg.classList.remove('show'); };
+    }
+    return dlg;
+  }
+
+  function makeEntryButton(){
+    var actions=document.querySelector('#startScreen .start-actions');
+    if(!actions||$('btnGameMode')) return;
+    var b=document.createElement('button');
+    b.className='btn gm-entry'; b.type='button'; b.id='btnGameMode';
+    b.textContent='🎮 游戏模式';
+    b.setAttribute('style','border-color:rgba(255,213,79,.85);color:#ffe9a8;background:linear-gradient(180deg,#7a5a12,#3a2a06)!important;box-shadow:0 0 14px rgba(255,213,79,.4),0 4px 0 #241a04,inset 0 2px 0 rgba(255,255,255,.3)!important;--gc:#ffd54f');
+    b.onclick=function(e){ e.stopPropagation(); var d=buildPanel(); moveButtons(); d.classList.add('show'); };
+    // 插在第一个按钮（正式PK原位置）之前
+    actions.insertBefore(b,actions.firstChild);
+  }
+
+  function moveButtons(){
+    var body=$('gameModeBody'); if(!body) return;
+    IDS.forEach(function(id){
+      var el=$(id);
+      if(el&&el.parentNode!==body){ el.classList.add('gm-item'); body.appendChild(el); }
+    });
+  }
+
+  // 幂等启动：等主页面与注入按钮就绪后再收纳
+  function init(){
+    makeEntryButton();
+    var actions=document.querySelector('#startScreen .start-actions');
+    if(!actions) return false;
+    var allPresent=IDS.every(function(id){ return !!$(id); });
+    if(!allPresent) return false;
+    buildPanel();   // 先建面板，moveButtons 才有容器
+    moveButtons();
+    return true;
+  }
+  setInterval(function(){ if(!$('btnGameMode')) makeEntryButton(); else init(); },600);
+  setTimeout(init,500);
+
+  window.__gameMode={open:function(){ var d=buildPanel(); moveButtons(); d.classList.add('show'); },ids:IDS};
 })();
 
 </script>
