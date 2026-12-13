@@ -2686,6 +2686,8 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 @keyframes fxBlink{0%,58%{opacity:.92}59%,76%{opacity:0}77%,100%{opacity:.92}}
 /* ===== v77 star visibility END ===== */
 
+
+
 /* ===== v62 CSS START ===== */
 #startScreen .start-actions #btnAIMode{
   background:linear-gradient(180deg,#7b3fc0 0%,#4a1d7d 55%,#2e1052 100%)!important;
@@ -11744,6 +11746,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 })();
 
 </script>
+
 <script>/* v62-ai-battle */
 /* ============================================================
    v62 人机对战（BETA）核心逻辑
@@ -12333,10 +12336,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var diffs=[['easy','🌱 简单模式','电脑答题较慢、技能随缘、不买道具，适合练手'],
                ['hard','⚔️ 挑战模式','电脑会用技能进攻、领先会买道具，20% 选强英雄'],
                ['nightmare','🔥 噩梦模式','电脑读错题库、预知难题、优先强英雄、疯狂买道具']];
-    var h='<div class="detail-meta" style="line-height:1.8;margin-bottom:12px">'
-      +'① 选择你执教的阵营　② 选择电脑难度　③ 进入选题库开始对战<br>'
-      +'<span style="color:#ffd54f">人机对战成绩单独记录，不影响真人排行榜与错题榜。</span>选手筹码：玩家技能对电脑同样有效。<br>'
-      +'<span style="opacity:.75">电脑开局按难度抽定「本局总正确率」，整局答对题数固定；被技能干扰超时会变成错题。</span></div>';
+    var h=''; // v81: 按用户要求去除人机对战选择页标题下方的说明文字
     h+='<div style="margin-bottom:10px"><b>🎨 选择阵营</b><div style="display:flex;gap:10px;margin-top:8px">'
       +'<button class="btn small ai-side-opt" data-side="boy" style="flex:1;border-color:rgba(77,184,255,.7);color:#9fd8ff">💙 我执蓝方（电脑=红方）</button>'
       +'<button class="btn small ai-side-opt" data-side="girl" style="flex:1;border-color:rgba(255,106,149,.7);color:#ffb3cd">❤️ 我执红方（电脑=蓝方）</button>'
