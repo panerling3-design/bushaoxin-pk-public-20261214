@@ -12601,5 +12601,166 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 })();
 
 </script>
+<script>/* v85-audio-core */
+/* ============================================================
+   v85 全域音效与朗读保障（手机 / 电脑 / 国产浏览器 / 所有对战模式）
+   目标：任何设备、任何对战模式下，只要用户有过一次真实交互，
+        音效（Web Audio）与朗读（预置音频 + 系统 TTS）都能发声。
+   修复四根因：
+     1) TTS 授权原来用空格静音，iOS/微信会忽略 → 用真实短语在手势栈内发声
+     2) ttsUnlocked 一次性标志无条件置 true，首次失败后永不重试 → 回前台时重置重试
+     3) 切后台/长时间后 AudioContext 被挂起 → 每次发声前及回前台时 resume
+     4) 各模式入口解锁不一致 → 捕获阶段全局手势兜底，覆盖所有对战模式
+   不改动任何音效素材、题库、按钮、视觉。
+   ============================================================ */
+(function(){
+  'use strict';
+  if(window.__audioCore85) return;
+  var D={ver:'v85',gestures:0,ctxResume:0,ttsPrime:0,mediaPrime:0,foregroundRetry:0};
+  window.__audioCore85=D;
+
+  var SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
+
+  /* ---------- 通用解锁 ---------- */
+  function getAudioCtx(){
+    try{ if(typeof getCtx==='function') return getCtx(); }catch(e){}
+    return null;
+  }
+  function resumeCtx(){
+    try{
+      var c=getAudioCtx();
+      if(c&&c.state==='suspended'&&typeof c.resume==='function'){
+        var p=c.resume(); if(p&&typeof p.catch==='function') p.catch(function(){});
+      }
+      D.ctxResume++;
+    }catch(e){}
+  }
+  function primeMedia(){
+    // 在用户手势同步栈内播放静音，解锁整页 new Audio().play()
+    try{
+      if(typeof unlockVoice==='function'){ unlockVoice(); }
+      else { var a=new Audio(SILENT); a.volume=.01; var p=a.play(); if(p&&p.catch)p.catch(function(){}); }
+      D.mediaPrime++;
+    }catch(e){}
+  }
+  function primeTTS(){
+    // 必须在用户手势同步栈内、用真实短语 speak 才能建立 iOS/微信的语音授权
+    try{
+      if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined') return;
+      var ss=window.speechSynthesis;
+      if(ss.paused){ try{ ss.resume(); }catch(e){} }
+      var u=new SpeechSynthesisUtterance('播');
+      u.lang='zh-CN'; u.rate=1.8; u.pitch=1; u.volume=0.01;
+      u.onend=u.onerror=function(){};
+      ss.speak(u);
+      D.ttsPrime++;
+    }catch(e){}
+  }
+
+  /* ---------- 重写 unlockTTS：空格 → 真实短语（更可靠的手势授权） ---------- */
+  var prevUnlockTTS=window.unlockTTS;
+  window.unlockTTS=function(){
+    if(typeof ttsUnlocked!=='undefined'&&ttsUnlocked) return;
+    // 先尝试原有实现（resume + 空格），再用真实短语补一次强授权
+    try{ if(typeof prevUnlockTTS==='function') prevUnlockTTS(); }catch(e){}
+    primeTTS();
+    try{ if(typeof ttsUnlocked!=='undefined') ttsUnlocked=true; }catch(e){}
+  };
+
+  /* ---------- 首次手势完整解锁；后续手势仅静默解锁（不打断朗读） ---------- */
+  function onGesture(){
+    D.gestures++;
+    if(D.gestures===1){
+      resumeCtx();
+      primeMedia();
+      primeTTS();
+      try{ if(typeof voiceUnlocked!=='undefined') voiceUnlocked=true; }catch(e){}
+      try{ if(typeof ttsUnlocked!=='undefined') ttsUnlocked=true; }catch(e){}
+      try{ if(typeof audioGestureUnlocked!=='undefined') audioGestureUnlocked=true; }catch(e){}
+    }else{
+      resumeCtx();
+      primeMedia();
+    }
+  }
+  try{
+    ['pointerdown','touchstart','mousedown','keydown','click'].forEach(function(ev){
+      document.addEventListener(ev,onGesture,ev==='touchstart'?{capture:true,passive:true}:true);
+    });
+  }catch(e){}
+
+  /* ---------- 回前台补解锁：重置一次性标志并重试 ---------- */
+  try{
+    document.addEventListener('visibilitychange',function(){
+      if(document.hidden) return;
+      D.foregroundRetry++;
+      resumeCtx();
+      primeMedia();
+      // ttsUnlocked 无条件置 true 的老逻辑会因异常留下"假解锁"，回前台重置后重试一次
+      try{ if(typeof ttsUnlocked!=='undefined'){ ttsUnlocked=false; window.unlockTTS(); } }
+      catch(e){ try{ primeTTS(); }catch(e2){} }
+    });
+  }catch(e){}
+
+  /* ---------- 音效：播放前自动 resume ---------- */
+  if(typeof window.sfx==='function'){
+    var _sfx=window.sfx;
+    window.sfx=function(){ resumeCtx(); return _sfx.apply(this,arguments); };
+  }
+
+  /* ---------- 朗读：播放前 resume + 静默解锁，不打断当前朗读 ---------- */
+  if(typeof window.readQuestionTwice==='function'){
+    var _read=window.readQuestionTwice;
+    window.readQuestionTwice=function(){ resumeCtx(); primeMedia(); return _read.apply(this,arguments); };
+  }
+  if(typeof window.fallbackTTS==='function'){
+    var _tts=window.fallbackTTS;
+    window.fallbackTTS=function(){ resumeCtx(); return _tts.apply(this,arguments); };
+  }
+  if(typeof window.listenPlayOnce==='function'){
+    var _lpo=window.listenPlayOnce;
+    window.listenPlayOnce=function(){ resumeCtx(); return _lpo.apply(this,arguments); };
+  }
+
+  /* ---------- 各模式入口补解锁（双保险，全局手势是主兜底） ---------- */
+  if(typeof window.startBattle==='function'){
+    var _sb=window.startBattle;
+    window.startBattle=function(){ resumeCtx(); primeMedia(); return _sb.apply(this,arguments); };
+  }
+  if(typeof window.enterMobileMode==='function'){
+    var _em=window.enterMobileMode;
+    window.enterMobileMode=function(){ resumeCtx(); primeMedia(); return _em.apply(this,arguments); };
+  }
+
+  /* ---------- 诊断 API ---------- */
+  window.__audioDiag85=function(){
+    var c=getAudioCtx();
+    var voices=[]; try{ voices=(window.speechSynthesis&&window.speechSynthesis.getVoices())||[]; }catch(e){}
+    return {
+      ver:'v85',
+      gestures:D.gestures,
+      ctxState:c?c.state:'none',
+      audioCtxExists:(typeof audioCtx!=='undefined'&&!!audioCtx),
+      ctxResume:D.ctxResume,
+      ttsPrime:D.ttsPrime,
+      mediaPrime:D.mediaPrime,
+      foregroundRetry:D.foregroundRetry,
+      voiceUnlocked:(typeof voiceUnlocked!=='undefined'?voiceUnlocked:null),
+      ttsUnlocked:(typeof ttsUnlocked!=='undefined'?ttsUnlocked:null),
+      ttsSupported:('speechSynthesis' in window),
+      speechSupported:(typeof SpeechSynthesisUtterance!=='undefined'),
+      voiceCount:voices.length,
+      zhVoice:voices.some(function(v){ return /^zh/i.test(v.lang||''); }),
+      wrapped:{
+        sfx:typeof window.sfx==='function',
+        read:typeof window.readQuestionTwice==='function',
+        tts:typeof window.fallbackTTS==='function',
+        start:typeof window.startBattle==='function',
+        mobile:typeof window.enterMobileMode==='function'
+      }
+    };
+  };
+})();
+
+</script>
 </body>
 </html>
