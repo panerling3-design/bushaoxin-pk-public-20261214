@@ -18824,6 +18824,262 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 
 
+
+
+
+<script>/* v76-p2p-core */
+/* ============================================================
+   WebRTC 点对点直连核心（真正零服务器联机对战）
+   手动握手码：房主生成 offer 码 → 好友生成 answer 码 → 房主确认，之后
+   所有对战数据（答题/技能/英雄/心跳/回合）走浏览器 DataChannel 直连。
+   通过在 DataChannel 上复刻 Supabase 的 9 种 rpc + 本地镜像，
+   让上层游戏逻辑完全复用、无需改动。
+   ============================================================ */
+(function(){
+  'use strict';
+  if(window.__P2P) return;
+  var ICES=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.qq.com:3478','stun:stun.counterpath.com:3478']}];
+  var P={mode:false,active:false,pc:null,dc:null,mirror:{scopes:{},room:null},hooks:null,role:'',peerName:'',offerCode:'',answerCode:'',myName:'',myDevice:''};
+  window.__P2P=P;
+  P.ver='p2p-v1';
+
+  function $(id){ return document.getElementById(id); }
+  function strip(s){ return String(s==null?'':''+s).replace(/〔[^〕]*〕/g,'').trim(); }
+  function rand6(){ var s='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',o=''; for(var i=0;i<6;i++) o+=s[Math.floor(Math.random()*s.length)]; return o; }
+  function deviceKind(){ var ua=String(navigator.userAgent||''); return /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua)?'phone':'pc'; }
+  function readDev(s){ var m=String(s||'').match(/〔dev:(phone|pc)〕/); return m?m[1]:''; }
+  function b64pad(s){ while(s.length%4) s+='='; return s; }
+  function enc(o){ try{ return 'PKP1'+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/,''); }catch(e){ throw new Error('连接码编码失败'); } }
+  function dec(s){
+    var t=String(s||'').trim().replace(/\s+/g,'');
+    if(t.indexOf('PKP1')===0) t=t.slice(4);
+    try{ return JSON.parse(decodeURIComponent(escape(atob(b64pad(t))))); }catch(e){ throw new Error('连接码无效，请完整复制'); }
+  }
+  function waitICE(pc){
+    return new Promise(function(res){
+      if(pc.iceGatheringState==='complete') return res();
+      var done=false;
+      var t=setTimeout(function(){ if(!done){ done=true; res(); } },3500);
+      var ck=function(){ if(pc.iceGatheringState==='complete'&&!done){ done=true; clearTimeout(t); pc.removeEventListener('icegatheringstatechange',ck); res(); } };
+      pc.addEventListener('icegatheringstatechange',ck);
+    });
+  }
+  function applyRoom(patch){
+    if(!P.mirror.room) P.mirror.room={};
+    Object.keys(patch||{}).forEach(function(k){ P.mirror.room[k]=patch[k]; });
+  }
+  function send(o){ try{ if(P.dc&&P.dc.readyState==='open') P.dc.send(JSON.stringify(o)); }catch(e){} }
+  function onMsg(m){
+    if(!m||typeof m!=='object') return;
+    if(m.t==='kv'){ P.mirror.scopes[m.scope]=m.data; }
+    else if(m.t==='room'){ applyRoom(m.patch); }
+    else if(m.t==='hello'){ applyRoom({guest_name:m.name||'',status:'playing'}); try{P.hooks.updatePlan();}catch(e){} }
+    else if(m.t==='bye'){ try{ P.hooks.toast&&P.hooks.toast('对方已退出房间'); }catch(e){} }
+  }
+  function bindDC(dc){
+    P.dc=dc;
+    dc.onopen=function(){
+      P.active=true;
+      try{ P.hooks.updatePlan(); }catch(e){}
+      if(P.role==='guest'){
+        send({t:'hello',name:P.myName+'〔dev:'+P.myDevice+'〕',device:P.myDevice});
+        setTimeout(function(){ try{ P.hooks.startPoll(); P.hooks.startAlive(); }catch(e){} },60);
+        setTimeout(function(){ try{ P.hooks.enterHero(P.mirror.room); }catch(e){} },160);
+      }else if(P.role==='host'){
+        applyRoom({status:'playing',guest_name:P.peerName||(P.mirror.room&&P.mirror.room.guest_name)||''});
+        send({t:'room',patch:{status:'playing',guest_name:P.peerName||''}});
+        setTimeout(function(){ try{ P.hooks.startPoll(); P.hooks.startAlive(); }catch(e){} },60);
+      }
+    };
+    dc.onmessage=function(e){ try{ onMsg(JSON.parse(e.data)); }catch(e){} };
+    dc.onclose=function(){ P.active=false; };
+    dc.onerror=function(){ P.active=false; };
+  }
+  function newPC(){
+    if(P.pc){ try{P.pc.close();}catch(e){} }
+    var pc=new RTCPeerConnection({iceServers:ICES}); P.pc=pc; return pc;
+  }
+  function scopeMeta(code){ return 'pk_room_'+String(code||'').toLowerCase()+'_meta'; }
+
+  /* ---------- 虚拟 RPC：复刻 Supabase 全部联机调用 ---------- */
+  P.handles=function(n){
+    return n==='pk_sync_set'||n==='pk_sync_get'||n==='room_get'||n==='room_answer'
+        || n==='room_round'||n==='room_finish'||n==='room_create'||n==='room_join';
+  };
+  P.rpc=function(name,body){
+    body=body||{};
+    if(name==='pk_sync_set'){ P.mirror.scopes[body.p_scope]=body.p_data; send({t:'kv',scope:body.p_scope,data:body.p_data}); return Promise.resolve(null); }
+    if(name==='pk_sync_get'){ return Promise.resolve(P.mirror.scopes[body.p_scope]||null); }
+    if(name==='room_get'){ return Promise.resolve(P.mirror.room); }
+    if(name==='room_answer'){ var k=body.p_side==='boy'?'host_answer':'guest_answer',p={}; p[k]=body.p_idx; applyRoom(p); send({t:'room',patch:p}); return Promise.resolve(P.mirror.room); }
+    if(name==='room_round'){ var p2={round:body.p_round}; applyRoom(p2); send({t:'room',patch:p2}); return Promise.resolve(P.mirror.room); }
+    if(name==='room_finish'){ var p3={status:'finished'}; applyRoom(p3); send({t:'room',patch:p3}); return Promise.resolve(P.mirror.room); }
+    if(name==='room_create'){ return Promise.resolve(P.mirror.room&&P.mirror.room.code); }
+    if(name==='room_join'){ return Promise.resolve(P.mirror.room); }
+    return Promise.resolve(null);
+  };
+
+  /* ---------- 房主：建房 + 生成 offer 连接码 ---------- */
+  P.hostCreate=async function(ctx){
+    P.role='host'; P.active=false;
+    ctx=ctx||{};
+    var o=window.__onlineRoom.online;
+    var code=ctx.code||rand6();
+    o.active=true; o.code=code; o.side='boy'; o.name=ctx.name||'玩家'; o.hostName=strip(ctx.name||'玩家');
+    o.guestName=''; o.finished=false; o.lastFoeAns=null; o.roundPushAt=0; o.topicId=ctx.tid||'';
+    o.battleStarted=false; o.heroPhase=false; o.heroFinishing=false;
+    o.lobbyOrder=(ctx.lobby&&ctx.lobby.order)||[]; o.lobbySpecial=(ctx.lobby&&ctx.lobby.special)||5;
+    o.remoteDevice=''; o.actSeen={}; o.skills=!!ctx.skills; o.meta=ctx.meta||{};
+    o.meta.createdAt=o.meta.createdAt||Date.now();
+    P.myName=o.name; P.myDevice=deviceKind();
+    P.mirror={scopes:{},room:{code:code,host_name:withDeviceSafe(ctx),topic_id:o.topicId,round:0,status:'waiting',
+      host_answer:null,guest_answer:null,order_ids:o.lobbyOrder,special_no:o.lobbySpecial,guest_name:''}};
+    P.mirror.scopes[scopeMeta(code)]=o.meta;
+    var pc=newPC(); var dc=pc.createDataChannel('pk',{ordered:true}); bindDC(dc);
+    var offer=await pc.createOffer(); await pc.setLocalDescription(offer); await waitICE(pc);
+    P.offerCode=enc({v:1,role:'host',code:code,sdp:pc.localDescription.sdp,meta:o.meta,
+      host:o.name,hostDevice:P.myDevice,order:o.lobbyOrder,special:o.lobbySpecial,round:ctx.round||20,time:ctx.time||30,skills:!!ctx.skills});
+    P.answerCode='';
+    // 选题后弹窗已被关闭，这里必须重新打开才能看到直连码
+    try{ if(window.__onlineRoom&&typeof window.__onlineRoom.open==='function') window.__onlineRoom.open(); }catch(e){}
+    renderHostCode(ctx);
+    try{ P.hooks.hideBadge&&P.hooks.hideBadge(); P.hooks.updatePlan&&P.hooks.updatePlan(); }catch(e){}
+    // 心跳与轮询等 DataChannel 建立后再启动，避免未连接时误判断连
+    try{ P.hooks.toast&&P.hooks.toast('✅ 房间已创建，请把「直连码」发给好友'); }catch(e){}
+    return code;
+  };
+  function withDeviceSafe(ctx){ return String(ctx.name||'玩家')+'〔dev:'+deviceKind()+'〕〔skills:'+(ctx.skills?1:0)+'〕〔cfg:'+(ctx.round||20)+'_'+(ctx.time||30)+'〕'; }
+
+  /* ---------- 客人：吃 offer 码 → 生成 answer 连接码 ---------- */
+  P.guestJoin=async function(codeText,name){
+    var d=dec(codeText);
+    if(d.role!=='host'||!d.sdp) throw new Error('这不是房主的直连码');
+    P.role='guest'; P.active=false;
+    var o=window.__onlineRoom.online, code=d.code||rand6();
+    o.active=true; o.code=code; o.side='girl'; o.name=name||'玩家'; o.guestName=strip(o.name);
+    o.hostName=strip(d.host||''); o.remoteDevice=d.hostDevice||readDev(d.host)||'';
+    o.finished=false; o.lastFoeAns=null; o.roundPushAt=0; o.topicId=(d.meta&&d.meta.topic)||'';
+    o.battleStarted=false; o.heroPhase=false; o.heroFinishing=false;
+    o.lobbyOrder=d.order||[]; o.lobbySpecial=d.special||5; o.actSeen={};
+    o.skills=d.skills!==false; o.meta=d.meta||{};
+    o.meta.createdAt=o.meta.createdAt||Date.now();
+    P.myName=o.name; P.myDevice=deviceKind();
+    P.mirror={scopes:{},room:{code:code,host_name:d.host||'',topic_id:o.topicId,round:0,status:'playing',
+      host_answer:null,guest_answer:null,order_ids:o.lobbyOrder,special_no:o.lobbySpecial,guest_name:o.name}};
+    P.mirror.scopes[scopeMeta(code)]=o.meta;
+    var pc=newPC();
+    pc.ondatachannel=function(e){ bindDC(e.channel); };
+    await pc.setRemoteDescription({type:'offer',sdp:d.sdp});
+    var ans=await pc.createAnswer(); await pc.setLocalDescription(ans); await waitICE(pc);
+    P.answerCode=enc({v:2,role:'guest',code:code,sdp:pc.localDescription.sdp,name:o.name,device:P.myDevice});
+    P.offerCode='';
+    renderGuestCode(code);
+    try{ P.hooks.applyConfigToUI&&P.hooks.applyConfigToUI(); P.hooks.updatePlan&&P.hooks.updatePlan(); P.hooks.hideBadge&&P.hooks.hideBadge(); }catch(e){}
+    // 轮询/心跳在 DataChannel open 后再启动，防止生成回复码期间被误判掉线
+    return P.mirror.room;
+  };
+
+  /* ---------- 房主：吃 answer 码完成握手 ---------- */
+  P.hostAnswer=async function(codeText){
+    var d=dec(codeText);
+    if(d.role!=='guest'||!d.sdp) throw new Error('这不是好友的回复码');
+    P.peerName=d.name||'';
+    try{ if(window.__onlineRoom) window.__onlineRoom.online.remoteDevice=d.device||readDev(d.name)||''; }catch(e){}
+    if(!P.pc) throw new Error('连接已失效，请重新创建房间');
+    await P.pc.setRemoteDescription({type:'answer',sdp:d.sdp});
+    try{ var box=$('p2pAnswerBox'); if(box) box.innerHTML='<div style="color:#9fffc0">✅ 已连接，正在进入英雄选择…</div>'; }catch(e){}
+  };
+
+  P.reset=function(){
+    try{ if(P.dc) P.dc.close(); }catch(e){}
+    try{ if(P.pc) P.pc.close(); }catch(e){}
+    P.pc=null; P.dc=null; P.active=false; P.role=''; P.offerCode=''; P.answerCode=''; P.peerName='';
+    P.mirror={scopes:{},room:null};
+  };
+
+  /* ---------- UI：模式开关 + 连接码展示 ---------- */
+  function ensureModeUI(){
+    var dlg=$('onlineDialog'); if(!dlg||$('p2pModeWrap')) return;
+    var h3=dlg.querySelector('h3'); if(!h3) return;
+    var wrap=document.createElement('label');
+    wrap.id='p2pModeWrap';
+    wrap.setAttribute('style','display:block;margin:8px 0;padding:8px 12px;border:1px solid rgba(120,255,190,.55);border-radius:8px;background:rgba(6,60,42,.5);color:#c8ffe3;font-size:13px;cursor:pointer');
+    wrap.innerHTML='<input type="checkbox" id="p2pMode" style="vertical-align:middle;margin-right:6px"> ⚡ 直连模式（无需服务器，手动交换连接码）';
+    h3.parentNode.insertBefore(wrap,h3.nextSibling);
+    $('p2pMode').onchange=function(){
+      P.mode=!!this.checked;
+      if(h3) h3.textContent=P.mode?'🌐 联网对战（P2P 直连 · 零服务器）':'🌐 联网对战（房间码 / 邀请链接）';
+      var jc=$('onJoinCode'); if(jc) jc.maxLength=P.mode?4000:6;
+      var jph=$('onJoinMsg'); if(jph) jph.textContent=P.mode?'粘贴房主发来的「直连码」后点加入':'';
+      var tip=dlg.querySelector('.fb-tip');
+      if(tip) tip.textContent=P.mode?'房主先选题库生成直连码发给好友；好友回复连接码后双方直连对战，全程不经过任何服务器。':'房主先在题库页选择题库，选好后自动建房；好友加入后双方进入英雄选择页。';
+      var jt=$('onTabJoin'); if(jt) jt.textContent=P.mode?'② 粘贴直连码加入（红方）':'② 输入房间码加入（红方）';
+      var jl=$('onJoinCode'); if(jl) jl.placeholder=P.mode?'粘贴房主的 PKP1… 直连码':'输入 6 位房间码';
+      try{ P.hooks.updatePlan&&P.hooks.updatePlan(); }catch(e){}
+    };
+    // 初始值同步一次
+    if($('p2pMode')) $('p2pMode').onchange.call($('p2pMode'));
+  }
+  setInterval(ensureModeUI,700); setTimeout(ensureModeUI,500);
+
+  function copyBtn(text,label){
+    var b=document.createElement('button');
+    b.className='btn'; b.type='button'; b.textContent=label||'复制连接码';
+    b.setAttribute('style','margin-top:6px;font-size:13px;padding:6px 12px');
+    b.onclick=function(){
+      var ok=false;
+      try{ navigator.clipboard.writeText(text); ok=true; }catch(e){}
+      if(!ok){ try{ var ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); ok=document.execCommand('copy'); document.body.removeChild(ta); }catch(e){} }
+      try{ P.hooks.toast&&P.hooks.toast(ok?'连接码已复制，发给好友即可':'请手动选中上方连接码复制'); }catch(e){}
+    };
+    return b;
+  }
+  function codeArea(text){
+    var ta=document.createElement('textarea');
+    ta.readOnly=true; ta.value=text;
+    ta.setAttribute('style','width:100%;height:78px;font-size:12px;word-break:break-all;margin:6px 0;border:1px solid #7fe;background:#061b14;color:#c8ffe3;padding:6px;border-radius:6px');
+    ta.onclick=function(){ try{ta.select();}catch(e){} };
+    return ta;
+  }
+  function renderHostCode(ctx){
+    var box=$('onCode'); if(!box) return;
+    box.innerHTML='';
+    var t=document.createElement('div'); t.innerHTML='<b style="color:#c8ffe3">直连码（发给好友）：</b>'; box.appendChild(t);
+    box.appendChild(codeArea(P.offerCode));
+    box.appendChild(copyBtn(P.offerCode,'📋 复制直连码发给好友'));
+    var ab=document.createElement('div'); ab.id='p2pAnswerBox'; ab.setAttribute('style','margin-top:10px');
+    ab.innerHTML='<div style="color:#ffe9a8">好友回复连接码后，粘贴到下面并点「完成连接」：</div>';
+    var inp=document.createElement('textarea'); inp.id='p2pAnswerInput'; inp.placeholder='粘贴好友发来的 PKP1… 回复码';
+    inp.setAttribute('style','width:100%;height:60px;font-size:12px;word-break:break-all;margin:6px 0;border:1px solid #fc5;background:#241a04;color:#ffe9a8;padding:6px;border-radius:6px');
+    ab.appendChild(inp);
+    var cb=document.createElement('button'); cb.className='btn'; cb.type='button'; cb.textContent='⚡ 完成连接并进入对战';
+    cb.setAttribute('style','background:linear-gradient(180deg,#14664a,#073523)!important;border-color:#78ffbe;color:#c8ffe3');
+    cb.onclick=async function(){
+      try{ await P.hostAnswer(($('p2pAnswerInput')||{}).value||''); }
+      catch(e){ try{ P.hooks.toast&&P.hooks.toast(e.message); }catch(e2){} }
+    };
+    ab.appendChild(cb); box.appendChild(ab);
+    var sb=$('onStartBattle'); if(sb) sb.style.display='none';
+  }
+  function renderGuestCode(code){
+    var box=$('onJoinMsg'); if(!box) return;
+    box.innerHTML='<b style="color:#c8ffe3">你的回复码（发回房主）：</b>';
+    box.appendChild(codeArea(P.answerCode));
+    box.appendChild(copyBtn(P.answerCode,'📋 复制回复码发给房主'));
+    var tip=document.createElement('div'); tip.setAttribute('style','color:#9fffc0;margin-top:8px');
+    tip.textContent='房主粘贴此码后，双方将自动直连并进入英雄选择。'; box.appendChild(tip);
+  }
+
+  P.diag=function(){
+    return {ver:P.ver,mode:P.mode,active:P.active,role:P.role,
+      dcState:P.dc?P.dc.readyState:'none',pcState:P.pc?P.pc.iceConnectionState:'none',
+      room:P.mirror.room?{code:P.mirror.room.code,status:P.mirror.room.status,round:P.mirror.room.round}:null,
+      scopeCount:Object.keys(P.mirror.scopes||{}).length,
+      hasOffer:!!P.offerCode,hasAnswer:!!P.answerCode};
+  };
+})();
+
+</script>
 <script>/* v76-online-room */
 /* ============================================================
    v76 在线双人对战（房间码 + 轮询版）
@@ -18838,6 +19094,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   var ROOM_TTL_MS=5*60*1000, ALIVE_WARN_MS=10*1000, ALIVE_LOST_MS=20*1000, ALIVE_AWAY_MS=120*1000;
   function $(id){ return document.getElementById(id); }
   async function rpc(name,body){
+    // P2P 直连模式：所有联机 rpc 走 DataChannel 虚拟层，完全不碰 Supabase
+    try{ if(window.__P2P&&window.__P2P.mode&&window.__P2P.handles(name)) return await window.__P2P.rpc(name,body); }catch(e){ throw e; }
     var r=await fetch(URL+'/rest/v1/rpc/'+name,{
       method:'POST',
       headers:{'apikey':ANON,'Authorization':'Bearer '+ANON,'Content-Type':'application/json'},
@@ -18922,6 +19180,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return 'public';
   }
   function planText(){
+    if(window.__P2P&&window.__P2P.mode){
+      var pd=online.remoteDevice?(online.remoteDevice==='phone'?'📱 手机':'💻 电脑'):'待对方连接';
+      return '⚡ 直连模式：双方手动交换连接码，对战数据经浏览器 DataChannel 直连，不经过任何服务器。对方设备：'+pd+'。';
+    }
     var me=deviceKind(), lk=linkKind(), peer=online.remoteDevice||'', auto=!!peer;
     if(!peer){ try{ var r=document.querySelector('input[name="onPeer"]:checked'); peer=r?r.value:'phone'; }catch(e){} }
     var peerCn=peer==='phone'?'手机':'电脑';
@@ -19090,6 +19352,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     online.remoteDevice=''; online.hostName=''; online.guestName=''; online.meta={}; online.applyingRemote=false;
     online.foeWarned=false; online.foeLost=false; online.lastAliveWrite=0;
     stopPoll(); hideBadge();
+    try{ if(window.__P2P) window.__P2P.reset(); }catch(e){}
     try{ var dg=$('onlineDialog'); if(dg) dg.classList.remove('show'); }catch(e){}
     applyHeroLock(); applyOnlineLock();
   }
@@ -19248,6 +19511,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       ensureDialog();
       tid=tid||($('onTopic')&&$('onTopic').value)||state.topicId||'';
       if(!tid) throw new Error('请先选择题库');
+      if(window.__P2P&&window.__P2P.mode){
+        var pname=$('onHostName').value.trim()||stripTags(defName());
+        var psk=$('onSkills'), pskills=!psk||String(psk.value)!=='0';
+        var prnd=Number($('roundCount')&&$('roundCount').value)||20;
+        var ptm=Number($('timeMode')&&$('timeMode').value)||30;
+        var pmeta={topic:tid,round:prnd,time:ptm,skills:pskills,hiddenId:chooseHidden(),createdAt:Date.now()};
+        online.meta=pmeta; online.skills=pskills; applyConfigToUI();
+        var plobby=makeLobbyOrder(tid);
+        return await window.__P2P.hostCreate({tid:tid,name:pname,skills:pskills,round:prnd,time:ptm,lobby:plobby,meta:pmeta});
+      }
       var name=$('onHostName').value.trim()||stripTags(defName());
       var sk=$('onSkills'), skills=!sk||String(sk.value)!=='0';
       var round=Number($('roundCount')&&$('roundCount').value)||20;
@@ -19277,8 +19550,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   async function joinRoom(){
     try{
       unlockOnlineMedia(); ensureOnlineMobileMode();
-      var code=String($('onJoinCode').value||'').trim().toUpperCase();
+      var code=String($('onJoinCode').value||'').trim();
       var name=$('onGuestName').value.trim()||stripTags(defName())+'2';
+      if(window.__P2P&&window.__P2P.mode){
+        if(!code){ $('onJoinMsg').textContent='请粘贴房主发来的直连码'; return; }
+        var proom=await window.__P2P.guestJoin(code,name);
+        toast('✅ 已生成回复码，请发回房主完成连接'); return;
+      }
+      code=code.toUpperCase();
       if(code.length!==6){ $('onJoinMsg').textContent='请输入 6 位房间码'; return; }
       var room=await rpc('room_join',{p_code:code,p_guest:withDevice(name,false,20,30)});
       if(!room){ $('onJoinMsg').textContent='房间不存在'; return; }
@@ -19420,7 +19699,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     try{
       var room=await rpc('room_get',{p_code:online.code}); if(!room) return;
       // 邀请码 5 分钟有效期：大厅和游戏中都检查，过期提示并退出
-      if(roomExpired()){
+      // P2P 直连靠手动交换连接码，不应该被云端房间码的 5 分钟有效期打断
+      if(!(window.__P2P&&window.__P2P.mode)&&roomExpired()){
         if(!online.foeLost){ online.foeLost=true; toast('房间码已超过 5 分钟有效期，本局结束'); setTimeout(function(){ try{ if(typeof backToHome==='function') backToHome(); }catch(e){ leaveOnline(); } },1000); }
         return;
       }
@@ -19708,6 +19988,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }catch(e){}
   },500);
 
+  // 向 P2P 层注册游戏内部能力（P2P 层独立文件注入，需回调这些闭包函数）
+  try{
+    if(window.__P2P){
+      window.__P2P.hooks={
+        openDialog:openDialog, writeMeta:writeMeta, updatePlan:updatePlan,
+        showBadge:showBadge, hideBadge:hideBadge,
+        startPoll:startPoll, startAlive:startAlive, toast:toast, applyConfigToUI:applyConfigToUI,
+        enterHero:function(r){ enterOnlineHeroPhase(r||null); }
+      };
+    }
+  }catch(e){}
   window.__onlineRoom={online:online,rpc:rpc,open:openDialog,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,leave:leaveOnline,url:URL,meta:metaScope,pick:heroScope,ensureLandscape:ensureOnlineMobileMode,foeLostDecision:foeLostDecision,roomExpired:roomExpired,applyMeta:applyMeta,aliveConst:{warn:ALIVE_WARN_MS,lost:ALIVE_LOST_MS,away:ALIVE_AWAY_MS,ttl:ROOM_TTL_MS}};
 })();
 
