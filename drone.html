@@ -11411,14 +11411,20 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     ai.lastRoundWrong=false; ai.acc=rollAccuracy();
     ai.plan=null; ai.planKey=''; ai.actual=[];
     var dlg=$('aiModeDialog'); if(dlg) dlg.classList.remove('show');
-    // 名字：人机模式自动填占位名，避免真人姓名限赛
+    // v89：人机占位名只在开局期间临时生效，不写回主页输入框 / localStorage
+    var boyIn=$('boyNameInput'), girlIn=$('girlNameInput');
+    var savedVals=[boyIn?boyIn.value:null, girlIn?girlIn.value:null];
+    var savedNames=null;
+    try{ savedNames=localStorage.getItem('suwu_pk_names'); }catch(e){}
     try{
-      var boyIn=$('boyNameInput'), girlIn=$('girlNameInput');
       if(boyIn) boyIn.value=(playerSide==='boy'?'你（玩家）':'电脑·'+cfg().name);
       if(girlIn) girlIn.value=(playerSide==='girl'?'你（玩家）':'电脑·'+cfg().name);
-    }catch(e){}
-    // 走测试模式语义（不计真人榜/参赛），选题流程照常
-    try{ if(typeof startBattle==='function') startBattle('test'); }catch(e){}
+      // 走测试模式语义（不计真人榜/参赛），选题流程照常
+      try{ if(typeof startBattle==='function') startBattle('test'); }catch(e){}
+    }finally{
+      try{ if(boyIn&&savedVals[0]!==null) boyIn.value=savedVals[0]; if(girlIn&&savedVals[1]!==null) girlIn.value=savedVals[1]; }catch(e){}
+      try{ if(savedNames===null) localStorage.removeItem('suwu_pk_names'); else localStorage.setItem('suwu_pk_names',savedNames); }catch(e){}
+    }
     try{ showItemToast('🤖 人机对战 · '+cfg().name+' · 你执'+(playerSide==='boy'?'蓝方':'红方'),playerSide); }catch(e){}
   }
 
@@ -11508,6 +11514,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 })();
 
 </script>
+
+
+
+
 
 
 
@@ -11691,29 +11701,57 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   };
 
   /* ---------- UI：模式开关 + 连接码展示 ---------- */
-  function ensureModeUI(){
-    var dlg=$('onlineDialog'); if(!dlg||$('p2pModeWrap')) return;
-    var h3=dlg.querySelector('h3'); if(!h3) return;
-    var wrap=document.createElement('label');
-    wrap.id='p2pModeWrap';
-    wrap.setAttribute('style','display:block;margin:8px 0;padding:8px 12px;border:1px solid rgba(120,255,190,.55);border-radius:8px;background:rgba(6,60,42,.5);color:#c8ffe3;font-size:13px;cursor:pointer');
-    wrap.innerHTML='<input type="checkbox" id="p2pMode" style="vertical-align:middle;margin-right:6px"> ⚡ 直连模式（无需服务器，手动交换连接码）';
-    h3.parentNode.insertBefore(wrap,h3.nextSibling);
-    $('p2pMode').onchange=function(){
-      P.mode=!!this.checked;
-      if(h3) h3.textContent=P.mode?'🌐 联网对战（P2P 直连 · 零服务器）':'🌐 联网对战（房间码 / 邀请链接）';
-      var jc=$('onJoinCode'); if(jc) jc.maxLength=P.mode?4000:6;
-      var jph=$('onJoinMsg'); if(jph) jph.textContent=P.mode?'粘贴房主发来的「直连码」后点加入':'';
+  function applyModeText(){
+    var dlg=$('onlineDialog'), h3=dlg?dlg.querySelector('h3'):null;
+    if(h3) h3.textContent=P.mode?'🌐 联网对战（P2P 直连 · 零服务器）':'🌐 联网对战（房间码 / 邀请链接）';
+    var jc=$('onJoinCode'); if(jc) jc.maxLength=P.mode?4000:6;
+    var jph=$('onJoinMsg'); if(jph&&!P.answerCode) jph.textContent=P.mode?'粘贴房主发来的「直连码」后点加入':'';
+    if(dlg){
       var tip=dlg.querySelector('.fb-tip');
       if(tip) tip.textContent=P.mode?'房主先选题库生成直连码发给好友；好友回复连接码后双方直连对战，全程不经过任何服务器。':'房主先在题库页选择题库，选好后自动建房；好友加入后双方进入英雄选择页。';
-      var jt=$('onTabJoin'); if(jt) jt.textContent=P.mode?'② 粘贴直连码加入（红方）':'② 输入房间码加入（红方）';
-      var jl=$('onJoinCode'); if(jl) jl.placeholder=P.mode?'粘贴房主的 PKP1… 直连码':'输入 6 位房间码';
-      try{ P.hooks.updatePlan&&P.hooks.updatePlan(); }catch(e){}
-    };
-    // 初始值同步一次
-    if($('p2pMode')) $('p2pMode').onchange.call($('p2pMode'));
+    }
+    var jt=$('onTabJoin'); if(jt) jt.textContent=P.mode?'② 粘贴直连码加入（红方）':'② 输入房间码加入（红方）';
+    var jl=$('onJoinCode'); if(jl&&!P.answerCode) jl.placeholder=P.mode?'粘贴房主的 PKP1… 直连码':'输入 6 位房间码';
+    // 同步所有开关的勾选状态
+    ['p2pMode','p2pModeTop'].forEach(function(id){ var el=$(id); if(el&&el.checked!==P.mode) el.checked=P.mode; });
+    try{ P.hooks.updatePlan&&P.hooks.updatePlan(); }catch(e){}
   }
-  setInterval(ensureModeUI,700); setTimeout(ensureModeUI,500);
+  function bindMode(el){
+    if(!el||el.__p2pBound) return;
+    el.__p2pBound=true;
+    el.onchange=function(){ P.mode=!!this.checked; applyModeText(); };
+  }
+  // 顶部「创建/加入」选择面板里的直连开关
+  function ensureTopModeUI(){
+    var dlg=$('onlineModeDialog');
+    if(!dlg||$('p2pModeTop')) return;
+    var tip=dlg.querySelector('.fb-tip'); if(!tip||!tip.parentNode) return;
+    var wrap=document.createElement('label');
+    wrap.id='p2pModeTopWrap';
+    wrap.setAttribute('style','display:block;margin:0 0 12px;padding:8px 12px;border:1px solid rgba(120,255,190,.55);border-radius:8px;background:rgba(6,60,42,.5);color:#c8ffe3;font-size:13px;cursor:pointer;text-align:left');
+    wrap.innerHTML='<input type="checkbox" id="p2pModeTop" style="vertical-align:middle;margin-right:6px"> ⚡ 直连模式（无需服务器，手动交换连接码）';
+    tip.parentNode.insertBefore(wrap,tip);
+    bindMode($('p2pModeTop'));
+    applyModeText();
+  }
+  function ensureModeUI(){
+    var dlg=$('onlineDialog');
+    if(dlg&&!$('p2pModeWrap')){
+      var h3=dlg.querySelector('h3');
+      if(h3){
+        var wrap=document.createElement('label');
+        wrap.id='p2pModeWrap';
+        wrap.setAttribute('style','display:block;margin:8px 0;padding:8px 12px;border:1px solid rgba(120,255,190,.55);border-radius:8px;background:rgba(6,60,42,.5);color:#c8ffe3;font-size:13px;cursor:pointer');
+        wrap.innerHTML='<input type="checkbox" id="p2pMode" style="vertical-align:middle;margin-right:6px"> ⚡ 直连模式（无需服务器，手动交换连接码）';
+        h3.parentNode.insertBefore(wrap,h3.nextSibling);
+        bindMode($('p2pMode'));
+      }
+    }
+    applyModeText();
+  }
+  P.refreshModeUI=function(){ ensureTopModeUI(); ensureModeUI(); };
+  setInterval(function(){ ensureTopModeUI(); ensureModeUI(); },700);
+  setTimeout(function(){ ensureTopModeUI(); ensureModeUI(); },500);
 
   function copyBtn(text,label){
     var b=document.createElement('button');
@@ -11974,14 +12012,49 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     try{ if(typeof startBattle==='function') startBattle('test'); }catch(e){ try{ showFlow('topic'); showGroupView(); }catch(e2){} }
     toast('🌐 联网建房：请先选择题库，选中后自动创建房间');
   }
+  // ---------- v89：联网入口先给「创建房间 / 加入房间」两个选项 ----------
+  function ensureModeDialog(){
+    var d=$('onlineModeDialog'); if(d) return d;
+    d=document.createElement('div'); d.id='onlineModeDialog'; d.className='setting-panel';
+    d.innerHTML='<div class="setting-box" style="width:min(560px,94vw)">'
+      +'<button class="setting-close" id="omClose">✕ 关闭</button>'
+      +'<h3 style="color:#a8ffd8;text-align:center">🌐 联网对战</h3>'
+      +'<div class="fb-tip" style="text-align:center;margin-bottom:14px">请选择：创建房间（房主）或加入房间（好友）</div>'
+      +'<div class="on-grid">'
+      +'<div class="on-card" style="align-items:center">'
+      +'<b style="font-size:18px">🏠 创建房间</b>'
+      +'<div style="font-size:12px;opacity:.82;line-height:1.6">你是房主（蓝方）。先选择题库，建好房间后把房间码或邀请链接发给好友，对方加入后自动开战。</div>'
+      +'<button class="btn" id="omCreate" type="button" style="border-color:#78ffbe;color:#c8ffe3;background:linear-gradient(180deg,#14664a,#073523)!important">创建房间 → 选择题库</button></div>'
+      +'<div class="on-card" style="align-items:center">'
+      +'<b style="font-size:18px">🚪 加入房间</b>'
+      +'<div style="font-size:12px;opacity:.82;line-height:1.6">你是好友（红方）。输入房主发来的房间码或直连码，加入后双方进入英雄选择。</div>'
+      +'<button class="btn" id="omJoin" type="button" style="border-color:#78e6ff;color:#bfefff;background:linear-gradient(180deg,#125a70,#072b38)!important">加入房间 → 输入房间码</button></div>'
+      +'</div></div>';
+    document.body.appendChild(d);
+    // v89：面板建好后通知 P2P 层立即给本面板补直连开关，避免等定时器
+    try{ if(window.__P2P&&window.__P2P.refreshModeUI) window.__P2P.refreshModeUI(); }catch(e){}
+    $('omClose').onclick=function(){ d.classList.remove('show'); };
+    d.onclick=function(e){ if(e.target===d) d.classList.remove('show'); };
+    $('omCreate').onclick=function(){
+      d.classList.remove('show');
+      if(online.active||online.code) leaveOnline();
+      startTopicPick();
+    };
+    $('omJoin').onclick=function(){
+      d.classList.remove('show');
+      if(online.active||online.code) leaveOnline();
+      ensureDialog();
+      var jt=$('onTabJoin'); if(jt&&jt.click) jt.click();
+      var dd=$('onlineDialog'); if(dd) dd.classList.add('show');
+    };
+    return d;
+  }
   function quickOpen(){
     unlockOnlineMedia(); ensureOnlineMobileMode();
     if(online.active&&online.code&&(online.heroPhase||online.battleStarted)){
       hideBadge(); toast(online.heroPhase?'正在选择英雄，不能新建房间':'对战进行中，不能新建房间'); return;
     }
-    // 有残留的等待房间也先退出，保证每次点「联网对战」都从选题开始
-    if(online.active||online.code) leaveOnline();
-    startTopicPick();
+    var d=ensureModeDialog(); if(d) d.classList.add('show');
   }
   // 用户退出选题页时取消「联网建房选题」状态，避免之后误拦截普通选题
   setInterval(function(){
@@ -12692,7 +12765,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       };
     }
   }catch(e){}
-  window.__onlineRoom={online:online,rpc:rpc,open:openDialog,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,leave:leaveOnline,url:URL,meta:metaScope,pick:heroScope,ensureLandscape:ensureOnlineMobileMode,foeLostDecision:foeLostDecision,roomExpired:roomExpired,applyMeta:applyMeta,aliveConst:{warn:ALIVE_WARN_MS,lost:ALIVE_LOST_MS,away:ALIVE_AWAY_MS,ttl:ROOM_TTL_MS}};
+  window.__onlineRoom={online:online,rpc:rpc,open:openDialog,openMode:ensureModeDialog,quick:quickOpen,startTopicPick:startTopicPick,create:createRoom,join:joinRoom,poll:poll,leave:leaveOnline,url:URL,meta:metaScope,pick:heroScope,ensureLandscape:ensureOnlineMobileMode,foeLostDecision:foeLostDecision,roomExpired:roomExpired,applyMeta:applyMeta,aliveConst:{warn:ALIVE_WARN_MS,lost:ALIVE_LOST_MS,away:ALIVE_AWAY_MS,ttl:ROOM_TTL_MS}};
 })();
 
 </script>
