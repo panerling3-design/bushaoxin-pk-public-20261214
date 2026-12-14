@@ -12762,5 +12762,70 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 })();
 
 </script>
+<script>/* v86-panel-core */
+/* ============================================================
+   v86 面板遮挡修复
+   问题：游戏模式等全屏面板（.setting-panel，z-index 9000）里点了
+        进入流程的按钮后，showFlow() 切了页但面板没关，继续盖住题库。
+   修复：1) 包装 showFlow，切换流程时关闭所有残留的模态面板（通用，
+           覆盖游戏模式/设置/反馈/公告/排行/详情等所有类似问题）。
+        2) 游戏模式面板内点任一入口按钮后关闭面板（覆盖手机横屏等
+           不触发 showFlow 的按钮）。
+   不改动任何功能逻辑、按钮绑定、视觉。
+   ============================================================ */
+(function(){
+  'use strict';
+  if(window.__flowPanelFix86) return;
+  window.__flowPanelFix86=true;
+  var D={ver:'v86',flowCloses:0,delegates:0};
+  window.__panelDiag86=function(){
+    var open=[];
+    try{
+      var ps=document.querySelectorAll('.setting-panel.show,.stats-panel.show,.detail-panel.show');
+      for(var i=0;i<ps.length;i++) open.push(ps[i].id||ps[i].className);
+    }catch(e){}
+    return {ver:'v86',flowCloses:D.flowCloses,delegates:D.delegates,openPanels:open};
+  };
+
+  var PANELS='.setting-panel.show,.stats-panel.show,.detail-panel.show';
+  function closePanels(){
+    try{
+      var ps=document.querySelectorAll(PANELS);
+      for(var i=0;i<ps.length;i++) ps[i].classList.remove('show');
+      D.flowCloses++;
+    }catch(e){}
+  }
+
+  /* 1) 通用兜底：showFlow 切换流程时关闭所有残留模态面板 */
+  if(typeof window.showFlow==='function'){
+    var _sf=window.showFlow;
+    window.showFlow=function(){
+      var r=_sf.apply(this,arguments);
+      closePanels();
+      return r;
+    };
+  }
+
+  /* 2) 游戏模式面板内点任一入口按钮后关闭面板（含不触发 showFlow 的手机横屏按钮） */
+  function bindGameMode(){
+    var dlg=document.getElementById('gameModeDialog');
+    if(!dlg||dlg.__gmDelegated86) return;
+    dlg.__gmDelegated86=true;
+    dlg.addEventListener('click',function(e){
+      try{
+        var t=e.target;
+        if(t&&t.closest&&t.closest('#gameModeBody .gm-item')){
+          setTimeout(function(){ dlg.classList.remove('show'); D.delegates++; },0);
+        }
+      }catch(e2){}
+    },false);
+  }
+  var t=setInterval(function(){
+    if(document.getElementById('gameModeDialog')){ bindGameMode(); clearInterval(t); }
+  },300);
+  setTimeout(bindGameMode,600);
+})();
+
+</script>
 </body>
 </html>
