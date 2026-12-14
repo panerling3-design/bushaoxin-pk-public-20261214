@@ -2767,6 +2767,8 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
 
 
 
+
+
 /* ===== v83 game mode START ===== */
 #gameModeDialog .setting-box{background:linear-gradient(160deg,rgba(58,44,12,.98),rgba(20,15,4,.99));border-color:rgba(255,213,79,.55)}
 #gameModeDialog h3{margin:6px 0 16px}
@@ -2781,12 +2783,16 @@ body.mobile-mode .te-op{ width:28px; height:28px; font-size:14px; }
   animation:fvBtnGlow 3.2s ease-in-out infinite;transition:transform .12s;
   padding:14px 20px;font-size:17px;width:100%;text-align:center;border-radius:6px;cursor:pointer;
 }
+/* v88：主页入口按钮缩短，六入口面板项保持宽按钮 */
+#startScreen .start-actions #btnGameMode{padding:10px 12px!important;font-size:15px!important;width:auto!important;min-width:112px;max-width:150px;white-space:nowrap;align-self:flex-start}
 #gameModeBody .gm-item::after{content:"";position:absolute;top:0;left:-60%;width:35%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);transform:skewX(-20deg);animation:fvShine 3.4s ease-in-out infinite;pointer-events:none}
 #gameModeBody .gm-item:hover{transform:translateY(-2px)}
 #gameModeBody .gm-item:active{transform:translateY(3px);box-shadow:inset 0 2px 5px rgba(0,0,0,.75),0 1px 0 #0c0803}
-/* 保留四个按钮各自的主题色（内联 style 已被保留，这里仅确保可读） */
+/* 保留六个按钮各自的主题色（内联 style 已被保留，这里仅确保可读） */
 #gameModeBody .gm-item{opacity:1}
 /* ===== v83 game mode END ===== */
+
+
 </style>
 <!-- PK-V74-MONKEY-ULT: 8424.mp3 md5=20cfd95533f8ae2e54312c86e03adbbd -->
 </head>
@@ -20142,14 +20148,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 <script>/* v83-game-mode */
 /* ============================================================
-   v83 游戏模式收纳：主页新增「🎮 游戏模式」按钮，点击弹出面板，
-   把 正式PK / 测试模式 / 双人键鼠对战 / 手机横屏对战 四个原按钮
-   直接移动进面板（保留原有 onclick 绑定与 id），主页不再单独显示。
+   v88 对战方式收纳：主页新增「🎮 对战方式」按钮，点击弹出面板，
+   把 正式PK / 测试模式 / 双人键鼠对战 / 手机横屏对战 / 联网对战 / 人机对战
+   六个原按钮直接移动进面板（保留原有 onclick 绑定与 id），主页不再单独显示。
    ============================================================ */
 (function(){
   'use strict';
   function $(id){ return document.getElementById(id); }
-  var IDS=['btnStart','btnTest','btnPc2pStart','btnMobileStart'];
+  var IDS=['btnStart','btnTest','btnPc2pStart','btnMobileStart','btnOnline','btnAIMode'];
 
   function buildPanel(){
     var dlg=$('gameModeDialog');
@@ -20158,7 +20164,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       dlg.id='gameModeDialog'; dlg.className='setting-panel';
       dlg.innerHTML='<div class="setting-box" style="width:min(560px,94vw)">'
         +'<button class="setting-close" id="gmClose">✕ 关闭</button>'
-        +'<h3 style="color:#ffe9a8;text-shadow:0 0 14px rgba(255,213,79,.5)">🎮 游戏模式</h3>'
+        +'<h3 style="color:#ffe9a8;text-shadow:0 0 14px rgba(255,213,79,.5)">🎮 对战方式</h3>'
         +'<div id="gameModeBody" class="gm-body"></div></div>';
       document.body.appendChild(dlg);
       $('gmClose').onclick=function(){ dlg.classList.remove('show'); };
@@ -20167,14 +20173,30 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return dlg;
   }
 
+  // v88：部分入口按钮（人机/联网）会 stopPropagation，冒泡委托收不到，
+  // 因此在捕获阶段关闭面板，确保从面板进入任何模式后都不残留遮罩。
+  function bindClose(){
+    var dlg=$('gameModeDialog');
+    if(!dlg||dlg.__gmDelegated88) return;
+    dlg.__gmDelegated88=true;
+    dlg.addEventListener('click',function(e){
+      try{
+        var t=e.target;
+        if(t&&t.closest&&t.closest('#gameModeBody .gm-item')){
+          setTimeout(function(){ dlg.classList.remove('show'); },0);
+        }
+      }catch(e2){}
+    },true);
+  }
+
   function makeEntryButton(){
     var actions=document.querySelector('#startScreen .start-actions');
     if(!actions||$('btnGameMode')) return;
     var b=document.createElement('button');
     b.className='btn gm-entry'; b.type='button'; b.id='btnGameMode';
-    b.textContent='🎮 游戏模式';
-    b.setAttribute('style','border-color:rgba(255,213,79,.85);color:#ffe9a8;background:linear-gradient(180deg,#7a5a12,#3a2a06)!important;box-shadow:0 0 14px rgba(255,213,79,.4),0 4px 0 #241a04,inset 0 2px 0 rgba(255,255,255,.3)!important;--gc:#ffd54f');
-    b.onclick=function(e){ e.stopPropagation(); var d=buildPanel(); moveButtons(); d.classList.add('show'); };
+    b.textContent='🎮 对战方式';
+    b.setAttribute('style','border-color:rgba(255,213,79,.85);color:#ffe9a8;background:linear-gradient(180deg,#7a5a12,#3a2a06)!important;box-shadow:0 0 14px rgba(255,213,79,.4),0 4px 0 #241a04,inset 0 2px 0 rgba(255,255,255,.3)!important;--gc:#ffd54f;padding:10px 12px;font-size:15px;width:auto;min-width:112px;max-width:150px;white-space:nowrap');
+    b.onclick=function(e){ e.stopPropagation(); var d=buildPanel(); moveButtons(); bindClose(); d.classList.add('show'); };
     // 插在第一个按钮（正式PK原位置）之前
     actions.insertBefore(b,actions.firstChild);
   }
@@ -20196,6 +20218,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(!allPresent) return false;
     buildPanel();   // 先建面板，moveButtons 才有容器
     moveButtons();
+    bindClose();
     return true;
   }
   setInterval(function(){ if(!$('btnGameMode')) makeEntryButton(); else init(); },600);
